@@ -75,7 +75,7 @@ interface RevenueBreakdownProps {
 
 export function RevenueBreakdown({ byClient, byProject, currency }: RevenueBreakdownProps) {
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid gap-3">
       <BreakdownCard
         title="Revenue by Client"
         icon={Building2}

@@ -1,19 +1,17 @@
 'use client';
 
-import { Pencil } from 'lucide-react';
+import { FilePlus2, Pencil, Plus, Receipt } from 'lucide-react';
 import { format } from 'date-fns';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-  SheetFooter,
-  SheetClose,
-} from '@/components/ui/sheet';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import {
+  RecordSheet,
+  RecordSheetBody,
+  RecordSheetFooter,
+  RecordSheetHeader,
+  RecordSheetTabBar,
+} from '@/components/ui/record-sheet';
 import { ProjectOverviewTab } from './project-overview-tab';
 import { ProjectMilestonesTab } from './project-milestones-tab';
 import { ProjectDocumentsTab } from './project-documents-tab';
@@ -25,6 +23,8 @@ import { ProjectTimeEntriesTab } from './project-time-entries-tab';
 import { ProjectInsightsTab } from '@/components/ai/project-insights-tab';
 import { projectStatusConfig, projectPriorityConfig } from './project-status-config';
 import { useProjectDetail } from '@/hooks/use-project-detail';
+import { useTaskStore } from '@/stores/task-store';
+import { useFinanceStore } from '@/stores/finance-store';
 import type { Project } from '@/types/database';
 
 interface ProjectDetailSheetProps {
@@ -41,6 +41,8 @@ export function ProjectDetailSheet({
   onEdit,
 }: ProjectDetailSheetProps) {
   const { data: detail } = useProjectDetail(open ? project?.id ?? null : null);
+  const openTaskForm = useTaskStore((s) => s.openForm);
+  const openInvoiceForm = useFinanceStore((s) => s.openInvoiceForm);
 
   if (!project) return null;
 
@@ -50,82 +52,135 @@ export function ProjectDetailSheet({
   const statusConfig = projectStatusConfig[fresh.status];
   const StatusIcon = statusConfig.icon;
 
+  const clientId = detail?.client?.id ?? project.client_id ?? undefined;
+
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="sm:max-w-2xl">
-        <SheetHeader>
-          <div className="min-w-0">
-            <SheetTitle className="truncate">{fresh.name}</SheetTitle>
-            <SheetDescription className="truncate">
-              {detail?.client?.name ?? 'No client'}
-              {detail?.client?.company ? ` · ${detail.client.company}` : ''}
-            </SheetDescription>
+    <RecordSheet open={open} onOpenChange={onOpenChange}>
+      <RecordSheetHeader
+        title={fresh.name}
+        description={
+          detail?.client?.name
+            ? `${detail.client.name}${detail.client.company ? ` · ${detail.client.company}` : ''}`
+            : 'No client'
+        }
+        media={
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2">
+            <StatusIcon className={`h-4 w-4 ${statusConfig.color}`} />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={statusConfig.variant}>
-              <StatusIcon className={`mr-1 h-3 w-3 ${statusConfig.color}`} />
-              {statusConfig.label}
-            </Badge>
+        }
+        meta={
+          <>
+            <Badge variant={statusConfig.variant}>{statusConfig.label}</Badge>
             <Badge variant={projectPriorityConfig[fresh.priority].variant}>
               {projectPriorityConfig[fresh.priority].label}
             </Badge>
-            <span className="text-xs text-muted-foreground">
+            <span className="num text-[11px] text-muted-foreground">
+              {fresh.progress}% complete
+            </span>
+            <span className="num text-[11px] text-muted-foreground">
               Created {format(new Date(project.created_at), 'MMM d, yyyy')}
             </span>
-          </div>
-        </SheetHeader>
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-          <Tabs defaultValue="overview">
-            <TabsList className="w-full max-w-full overflow-x-auto">
-              <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="milestones">Milestones</TabsTrigger>
-              <TabsTrigger value="documents">Files</TabsTrigger>
-              <TabsTrigger value="comments">Comments</TabsTrigger>
-              <TabsTrigger value="dependencies">Deps</TabsTrigger>
-              <TabsTrigger value="activity">Activity</TabsTrigger>
-              <TabsTrigger value="invoices">Invoices</TabsTrigger>
-              <TabsTrigger value="time">Time</TabsTrigger>
-              <TabsTrigger value="insights">AI Insights</TabsTrigger>
-            </TabsList>
-            <TabsContent value="overview" className="pt-4">
-              <ProjectOverviewTab projectId={project.id} />
-            </TabsContent>
-            <TabsContent value="milestones" className="pt-4">
-              <ProjectMilestonesTab projectId={project.id} />
-            </TabsContent>
-            <TabsContent value="documents" className="pt-4">
-              <ProjectDocumentsTab projectId={project.id} />
-            </TabsContent>
-            <TabsContent value="comments" className="pt-4">
-              <ProjectCommentsTab projectId={project.id} />
-            </TabsContent>
-            <TabsContent value="dependencies" className="pt-4">
-              <ProjectDependenciesTab projectId={project.id} />
-            </TabsContent>
-            <TabsContent value="activity" className="pt-4">
-              <ProjectActivityTab projectId={project.id} />
-            </TabsContent>
-            <TabsContent value="invoices" className="pt-4">
-              <ProjectInvoicesTab projectId={project.id} />
-            </TabsContent>
-            <TabsContent value="time" className="pt-4">
-              <ProjectTimeEntriesTab projectId={project.id} />
-            </TabsContent>
-            <TabsContent value="insights" className="pt-4">
-              <ProjectInsightsTab projectId={project.id} />
-            </TabsContent>
-          </Tabs>
-        </div>
-
-        <SheetFooter>
-          <Button variant="outline" onClick={() => onEdit(project)}>
-            <Pencil className="mr-2 h-4 w-4" />
+          </>
+        }
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 gap-1.5 px-2 text-xs"
+            onClick={() => onEdit(project)}
+          >
+            <Pencil className="h-3.5 w-3.5" />
             Edit
           </Button>
-          <SheetClose render={<Button />}>Close</SheetClose>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        }
+      />
+
+      <Tabs defaultValue="overview" className="min-h-0 flex-1 flex-col gap-0">
+        <RecordSheetTabBar>
+          <TabsList
+            variant="line"
+            className="h-10 w-full justify-start gap-4 rounded-none bg-transparent p-0"
+          >
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="milestones">Milestones</TabsTrigger>
+            <TabsTrigger value="documents">Files</TabsTrigger>
+            <TabsTrigger value="comments">Comments</TabsTrigger>
+            <TabsTrigger value="dependencies">Deps</TabsTrigger>
+            <TabsTrigger value="activity">Activity</TabsTrigger>
+            <TabsTrigger value="invoices">Invoices</TabsTrigger>
+            <TabsTrigger value="time">Time</TabsTrigger>
+            <TabsTrigger value="insights">AI Insights</TabsTrigger>
+          </TabsList>
+        </RecordSheetTabBar>
+
+        <RecordSheetBody className="min-h-0">
+          <TabsContent value="overview">
+            <ProjectOverviewTab projectId={project.id} />
+          </TabsContent>
+          <TabsContent value="milestones">
+            <ProjectMilestonesTab projectId={project.id} />
+          </TabsContent>
+          <TabsContent value="documents">
+            <ProjectDocumentsTab projectId={project.id} />
+          </TabsContent>
+          <TabsContent value="comments">
+            <ProjectCommentsTab projectId={project.id} />
+          </TabsContent>
+          <TabsContent value="dependencies">
+            <ProjectDependenciesTab projectId={project.id} />
+          </TabsContent>
+          <TabsContent value="activity">
+            <ProjectActivityTab projectId={project.id} />
+          </TabsContent>
+          <TabsContent value="invoices">
+            <ProjectInvoicesTab projectId={project.id} />
+          </TabsContent>
+          <TabsContent value="time">
+            <ProjectTimeEntriesTab projectId={project.id} />
+          </TabsContent>
+          <TabsContent value="insights">
+            <ProjectInsightsTab projectId={project.id} />
+          </TabsContent>
+        </RecordSheetBody>
+      </Tabs>
+
+      <RecordSheetFooter>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 px-2 text-xs"
+            onClick={() => openTaskForm(undefined, { project_id: project.id })}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Task
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 px-2 text-xs"
+            onClick={() =>
+              openInvoiceForm(undefined, {
+                client_id: clientId,
+                project_id: project.id,
+              })
+            }
+            disabled={!clientId}
+            title={clientId ? undefined : 'Link a client first to invoice this project'}
+          >
+            <Receipt className="h-3.5 w-3.5" />
+            Invoice
+          </Button>
+          <span className="hidden items-center gap-1 text-[11px] text-muted-foreground sm:inline-flex">
+            <FilePlus2 className="h-3 w-3" />
+            <kbd className="rounded border border-border px-1 font-mono text-[10px]">Esc</kbd>
+            closes
+          </span>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+          Close
+        </Button>
+      </RecordSheetFooter>
+    </RecordSheet>
   );
 }

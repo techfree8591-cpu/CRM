@@ -1,24 +1,23 @@
 'use client';
 
-import { Pencil } from 'lucide-react';
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-  SheetFooter,
-  SheetClose,
-} from '@/components/ui/sheet';
+import { Pencil, Plus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import {
+  RecordSheet,
+  RecordSheetBody,
+  RecordSheetFooter,
+  RecordSheetHeader,
+  RecordSheetTabBar,
+} from '@/components/ui/record-sheet';
 import { TaskOverviewTab } from './task-overview-tab';
 import { TaskSubtasksTab } from './task-subtasks-tab';
 import { TaskActivityTab } from './task-activity-tab';
 import { TaskTimeEntriesTab } from './task-time-entries-tab';
 import { taskStatusConfig, taskPriorityConfig } from './task-status-config';
 import { useTask } from '@/hooks/use-tasks';
+import { useTaskStore } from '@/stores/task-store';
 import type { Task, TaskListItem } from '@/types/database';
 
 interface TaskDetailSheetProps {
@@ -30,6 +29,7 @@ interface TaskDetailSheetProps {
 
 export function TaskDetailSheet({ task, open, onOpenChange, onEdit }: TaskDetailSheetProps) {
   const { data: detail } = useTask(open ? task?.id ?? null : null);
+  const openTaskForm = useTaskStore((s) => s.openForm);
 
   if (!task) return null;
 
@@ -37,64 +37,101 @@ export function TaskDetailSheet({ task, open, onOpenChange, onEdit }: TaskDetail
   const fresh: TaskListItem = detail ?? (task as TaskListItem);
   const statusConfig = taskStatusConfig[fresh.status];
   const StatusIcon = statusConfig.icon;
+  const priorityConfig = taskPriorityConfig[fresh.priority];
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="sm:max-w-2xl">
-        <SheetHeader>
-          <div className="min-w-0">
-            <SheetTitle className="truncate">{fresh.title}</SheetTitle>
-            <SheetDescription className="truncate">
-              {fresh.project?.name ?? 'Standalone task'}
-              {fresh.client ? ` · ${fresh.client.name}` : ''}
-            </SheetDescription>
+    <RecordSheet open={open} onOpenChange={onOpenChange}>
+      <RecordSheetHeader
+        title={fresh.title}
+        description={
+          fresh.project?.name
+            ? `${fresh.project.name}${fresh.client ? ` · ${fresh.client.name}` : ''}`
+            : 'Standalone task'
+        }
+        media={
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2">
+            <StatusIcon className={`h-4 w-4 ${statusConfig.color}`} />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={statusConfig.variant}>
-              <StatusIcon className={`mr-1 h-3 w-3 ${statusConfig.color}`} />
-              {statusConfig.label}
-            </Badge>
-            <Badge variant={taskPriorityConfig[fresh.priority].variant}>
-              <span className={`mr-1 h-2 w-2 rounded-full ${taskPriorityConfig[fresh.priority].color}`} />
-              {taskPriorityConfig[fresh.priority].label}
+        }
+        meta={
+          <>
+            <Badge variant={statusConfig.variant}>{statusConfig.label}</Badge>
+            <Badge variant={priorityConfig.variant}>
+              <span className={`mr-1 h-2 w-2 rounded-full ${priorityConfig.color}`} />
+              {priorityConfig.label}
             </Badge>
             {fresh.is_recurring && fresh.recurring_interval && (
-              <Badge variant="outline">Recurring</Badge>
+              <Badge variant="outline">Recurring · {fresh.recurring_interval}</Badge>
             )}
-          </div>
-        </SheetHeader>
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-          <Tabs defaultValue="overview">
-            <TabsList className="w-full max-w-full overflow-x-auto">
-              <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="subtasks">Checklist</TabsTrigger>
-              <TabsTrigger value="activity">Activity</TabsTrigger>
-              <TabsTrigger value="time">Time</TabsTrigger>
-            </TabsList>
-            <TabsContent value="overview" className="pt-4">
-              <TaskOverviewTab taskId={task.id} />
-            </TabsContent>
-            <TabsContent value="subtasks" className="pt-4">
-              <TaskSubtasksTab taskId={task.id} />
-            </TabsContent>
-            <TabsContent value="activity" className="pt-4">
-              <TaskActivityTab taskId={task.id} />
-            </TabsContent>
-            <TabsContent value="time" className="pt-4">
-              <TaskTimeEntriesTab taskId={task.id} />
-            </TabsContent>
-          </Tabs>
-        </div>
-
-        <SheetFooter>
-          <Button variant="outline" onClick={() => onEdit(task)}>
-            <Pencil className="mr-2 h-4 w-4" />
+            {fresh.due_date && (
+              <span className="num text-[11px] text-muted-foreground">Due {fresh.due_date}</span>
+            )}
+          </>
+        }
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 gap-1.5 px-2 text-xs"
+            onClick={() => onEdit(task)}
+          >
+            <Pencil className="h-3.5 w-3.5" />
             Edit
           </Button>
-          <SheetClose render={<Button />}>Close</SheetClose>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        }
+      />
+
+      <Tabs defaultValue="overview" className="min-h-0 flex-1 flex-col gap-0">
+        <RecordSheetTabBar>
+          <TabsList
+            variant="line"
+            className="h-10 w-full justify-start gap-4 rounded-none bg-transparent p-0"
+          >
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="subtasks">Checklist</TabsTrigger>
+            <TabsTrigger value="activity">Activity</TabsTrigger>
+            <TabsTrigger value="time">Time</TabsTrigger>
+          </TabsList>
+        </RecordSheetTabBar>
+
+        <RecordSheetBody className="min-h-0">
+          <TabsContent value="overview">
+            <TaskOverviewTab taskId={task.id} />
+          </TabsContent>
+          <TabsContent value="subtasks">
+            <TaskSubtasksTab taskId={task.id} />
+          </TabsContent>
+          <TabsContent value="activity">
+            <TaskActivityTab taskId={task.id} />
+          </TabsContent>
+          <TabsContent value="time">
+            <TaskTimeEntriesTab taskId={task.id} />
+          </TabsContent>
+        </RecordSheetBody>
+      </Tabs>
+
+      <RecordSheetFooter>
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 px-2 text-xs"
+            onClick={() =>
+              openTaskForm(undefined, { project_id: fresh.project_id || undefined })
+            }
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Follow-up task
+          </Button>
+          <span className="hidden items-center gap-1 text-[11px] text-muted-foreground sm:inline-flex">
+            <kbd className="rounded border border-border px-1 font-mono text-[10px]">Esc</kbd>
+            closes
+          </span>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+          Close
+        </Button>
+      </RecordSheetFooter>
+    </RecordSheet>
   );
 }

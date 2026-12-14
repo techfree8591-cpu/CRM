@@ -53,7 +53,7 @@ export default function TimeTrackerPage() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
+      <div className="space-y-4">
         {/* Page Header */}
         <PageHeader
           title="Time Tracker"
@@ -73,7 +73,7 @@ export default function TimeTrackerPage() {
         <TimeTotalsCards />
 
         {/* Breakdown + recent activity */}
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-3 lg:grid-cols-2">
           <TimeBreakdown />
           <Card>
             <CardHeader className="pb-3">
@@ -91,10 +91,10 @@ export default function TimeTrackerPage() {
                 </div>
               ) : !recentActivity || recentActivity.length === 0 ? (
                 <EmptyState
+                  compact
                   icon={Clock}
                   title="No time activity yet"
                   description="Start a timer or log time manually to see history here."
-                  className="py-6"
                 />
               ) : (
                 <div className="space-y-3">
@@ -104,7 +104,7 @@ export default function TimeTrackerPage() {
                       <p className="min-w-0 flex-1 truncate text-sm">
                         {item.description || item.action}
                       </p>
-                      <span className="shrink-0 text-xs text-muted-foreground">
+                      <span className="num shrink-0 text-xs text-muted-foreground">
                         {formatDistanceToNow(new Date(item.created_at), { addSuffix: true })}
                       </span>
                     </div>

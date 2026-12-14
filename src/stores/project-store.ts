@@ -12,11 +12,13 @@ interface ProjectStore {
   isFormOpen: boolean;
   isDeleteOpen: boolean;
   editingProject: Project | null;
+  /** Prefill values for a brand-new project (contextual quick-create). */
+  formDefaults: { client_id?: string } | null;
 
   // UI Actions
   setSearchParams: (params: Partial<ProjectSearchParams>) => void;
   setSelectedProject: (project: Project | null) => void;
-  openForm: (project?: Project) => void;
+  openForm: (project?: Project, defaults?: { client_id?: string }) => void;
   closeForm: () => void;
   openDelete: (project: Project) => void;
   closeDelete: () => void;
@@ -36,6 +38,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   isFormOpen: false,
   isDeleteOpen: false,
   editingProject: null,
+  formDefaults: null,
 
   // UI Actions
   setSearchParams: (params) =>
@@ -45,10 +48,14 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
 
   setSelectedProject: (project) => set({ selectedProject: project }),
 
-  openForm: (project) =>
-    set({ isFormOpen: true, editingProject: project || null }),
+  openForm: (project, defaults) =>
+    set({
+      isFormOpen: true,
+      editingProject: project || null,
+      formDefaults: project ? null : defaults || null,
+    }),
 
-  closeForm: () => set({ isFormOpen: false, editingProject: null }),
+  closeForm: () => set({ isFormOpen: false, editingProject: null, formDefaults: null }),
 
   openDelete: (project) => set({ isDeleteOpen: true, selectedProject: project }),
 

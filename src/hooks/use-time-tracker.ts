@@ -104,6 +104,8 @@ export function useRecentTimeActivity() {
 function invalidateTimeTracker(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: ['time-tracker'] });
   queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+  // Billable hours feed the Finance "unbilled time" queue.
+  queryClient.invalidateQueries({ queryKey: ['finance', 'unbilled-time'] });
 }
 
 function invalidateLinked(queryClient: ReturnType<typeof useQueryClient>, entry: TimeEntry | null | undefined) {

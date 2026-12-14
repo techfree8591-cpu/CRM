@@ -27,31 +27,44 @@ export function EmptyState({
     <div
       className={cn(
         'flex flex-col items-center justify-center text-center',
-        compact ? 'px-4 py-8' : 'px-6 py-12',
+        compact ? 'px-4 py-8' : 'px-6 py-14',
         className
       )}
     >
       <div
         className={cn(
-          'flex items-center justify-center rounded-full bg-muted',
-          compact ? 'h-11 w-11' : 'h-16 w-16'
+          'flex items-center justify-center rounded-lg border border-border bg-surface-2/50',
+          compact ? 'h-9 w-9' : 'h-12 w-12'
         )}
       >
-        <Icon className={cn('text-muted-foreground', compact ? 'h-5 w-5' : 'h-8 w-8')} />
+        <Icon
+          className={cn('text-muted-foreground', compact ? 'h-4 w-4' : 'h-5 w-5')}
+          strokeWidth={1.75}
+        />
       </div>
-      <h3 className={cn('font-semibold', compact ? 'mt-3 text-sm' : 'mt-4 text-lg')}>
+      <h3
+        className={cn(
+          'font-medium tracking-tight text-foreground',
+          compact ? 'mt-2.5 text-[13px]' : 'mt-3 text-sm'
+        )}
+      >
         {title}
       </h3>
       <p
         className={cn(
-          'mt-1 text-sm text-muted-foreground',
-          compact ? 'max-w-xs text-[13px]' : 'max-w-sm'
+          'mt-1 text-muted-foreground',
+          compact ? 'max-w-xs text-xs' : 'max-w-sm text-[13px] leading-relaxed'
         )}
       >
         {description}
       </p>
       {action && (
-        <Button onClick={action.onClick} className={compact ? 'mt-4' : 'mt-6'} size={compact ? 'sm' : 'default'}>
+        <Button
+          onClick={action.onClick}
+          className={compact ? 'mt-3' : 'mt-4'}
+          size="sm"
+          variant="outline"
+        >
           {action.label}
         </Button>
       )}

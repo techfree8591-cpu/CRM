@@ -567,6 +567,135 @@ export async function deleteExpense(expense: Expense): Promise<void> {
 // AGGREGATES (paid-only revenue = cash basis, per decision)
 // ============================================================
 
+// ============================================================
+// UNBILLED TIME (one-click billing)
+//
+// There is no invoice_item → time_entry link in the schema, so
+// "unbilled" is derived deterministically: billable, completed
+// time entries that started AFTER the most recent non-cancelled
+// invoice issued for the same project. Older projects with no
+// invoices simply offer everything.
+// ============================================================
+
+export interface UnbilledGroup {
+  project_id: string;
+  project_name: string;
+  client_id: string;
+  client_name: string;
+  entry_count: number;
+  minutes: number;
+  hours: number;
+  amount: number;
+  /** Volume-weighted hourly rate used for the invoice line item. */
+  rate: number;
+  first_date: string;
+  last_date: string;
+}
+
+interface RawUnbilledEntry {
+  id: string;
+  start_time: string;
+  duration_minutes: number | null;
+  hourly_rate: number | null;
+  project_id: string | null;
+  projects:
+    | {
+        id: string;
+        name: string;
+        client_id: string | null;
+        hourly_rate: number | null;
+        clients: { id: string; name: string } | { id: string; name: string }[] | null;
+      }
+    | {
+        id: string;
+        name: string;
+        client_id: string | null;
+        hourly_rate: number | null;
+        clients: { id: string; name: string } | { id: string; name: string }[] | null;
+      }[]
+    | null;
+}
+
+export async function fetchUnbilledTime(): Promise<UnbilledGroup[]> {
+  const [entriesRes, invoicesRes] = await Promise.all([
+    supabase
+      .from('time_entries')
+      .select(
+        'id, start_time, duration_minutes, hourly_rate, project_id, projects ( id, name, client_id, hourly_rate, clients ( id, name ) )'
+      )
+      .eq('is_billable', true)
+      .not('end_time', 'is', null)
+      .not('duration_minutes', 'is', null)
+      .order('start_time', { ascending: true }),
+    supabase
+      .from('invoices')
+      .select('project_id, issue_date')
+      .not('project_id', 'is', null)
+      .neq('status', 'cancelled')
+      .order('issue_date', { ascending: false }),
+  ]);
+
+  if (entriesRes.error) throw entriesRes.error;
+  if (invoicesRes.error) throw invoicesRes.error;
+
+  // Latest invoice issue date per project → everything before it is billed.
+  const cutoff = new Map<string, string>();
+  for (const inv of (invoicesRes.data ?? []) as Array<{ project_id: string; issue_date: string }>) {
+    if (!cutoff.has(inv.project_id)) cutoff.set(inv.project_id, inv.issue_date);
+  }
+
+  const groups = new Map<string, UnbilledGroup>();
+
+  for (const raw of (entriesRes.data ?? []) as unknown as RawUnbilledEntry[]) {
+    if (!raw.project_id || !raw.projects) continue;
+    const project = Array.isArray(raw.projects) ? raw.projects[0] : raw.projects;
+    if (!project?.client_id) continue;
+
+    const lastBilled = cutoff.get(raw.project_id);
+    if (lastBilled && raw.start_time.slice(0, 10) <= lastBilled) continue;
+
+    const client = Array.isArray(project.clients) ? project.clients[0] : project.clients;
+    const minutes = Number(raw.duration_minutes) || 0;
+    if (minutes <= 0) continue;
+
+    const rate = Number(raw.hourly_rate ?? project.hourly_rate ?? 0) || 0;
+    const amount = Math.round((minutes / 60) * rate * 100) / 100;
+
+    const existing = groups.get(raw.project_id);
+    if (existing) {
+      existing.entry_count += 1;
+      existing.minutes += minutes;
+      existing.amount = Math.round((existing.amount + amount) * 100) / 100;
+      existing.last_date = raw.start_time.slice(0, 10);
+    } else {
+      groups.set(raw.project_id, {
+        project_id: raw.project_id,
+        project_name: project.name,
+        client_id: project.client_id,
+        client_name: client?.name ?? 'Unknown client',
+        entry_count: 1,
+        minutes,
+        hours: 0,
+        amount,
+        rate,
+        first_date: raw.start_time.slice(0, 10),
+        last_date: raw.start_time.slice(0, 10),
+      });
+    }
+  }
+
+  return Array.from(groups.values())
+    .map((g) => {
+      const hours = Math.round((g.minutes / 60) * 100) / 100;
+      return {
+        ...g,
+        hours,
+        rate: hours > 0 ? Math.round((g.amount / hours) * 100) / 100 : g.rate,
+      };
+    })
+    .sort((a, b) => b.amount - a.amount);
+}
+
 export interface FinanceSummary {
   revenueThisMonth: number;
   expensesThisMonth: number;

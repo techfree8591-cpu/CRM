@@ -40,7 +40,7 @@ import { formatCurrencyPrecise } from '@/lib/format';
 const emptyItem = { description: '', quantity: 1, unit_price: 0 };
 
 export function InvoiceFormDialog() {
-  const { isInvoiceFormOpen, editingInvoice, closeInvoiceForm } = useFinanceStore();
+  const { isInvoiceFormOpen, editingInvoice, invoiceDefaults, closeInvoiceForm } = useFinanceStore();
   const { profile } = useAuth();
   const currency = profile?.currency || 'USD';
   const { data: clients = [] } = useClients();
@@ -115,8 +115,8 @@ export function InvoiceFormDialog() {
       });
     } else {
       reset({
-        client_id: '',
-        project_id: '',
+        client_id: invoiceDefaults?.client_id || '',
+        project_id: invoiceDefaults?.project_id || '',
         invoice_number: '', // auto-filled at submit via getNextInvoiceNumber
         status: 'draft',
         issue_date: new Date().toISOString().slice(0, 10),
@@ -126,7 +126,7 @@ export function InvoiceFormDialog() {
         items: [emptyItem],
       });
     }
-  }, [isInvoiceFormOpen, editingInvoice, editItems, reset]);
+  }, [isInvoiceFormOpen, editingInvoice, invoiceDefaults, editItems, reset]);
 
   const onSubmit = async (data: InvoiceFormData) => {
     const payload: InvoiceFormData = {

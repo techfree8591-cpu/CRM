@@ -6,14 +6,14 @@ import Link from 'next/link';
 import { format, isBefore, isToday, parseISO } from 'date-fns';
 import {
   Clock,
-  DollarSign,
   FolderKanban,
-  ListChecks,
   Loader2,
   Plus,
   ReceiptText,
   Timer,
-  Users,
+  TrendingDown,
+  TrendingUp,
+  Wallet,
 } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -28,8 +28,9 @@ import { formatCurrency, formatHours, formatTrend } from '@/lib/format';
 import { StatCard } from '@/components/dashboard/stat-card';
 import { RevenueChart } from '@/components/dashboard/revenue-chart';
 import { ProductivityChart } from '@/components/dashboard/productivity-chart';
-import { RecentActivity } from '@/components/dashboard/recent-activity';
-import { UpcomingDeadlines } from '@/components/dashboard/upcoming-deadlines';
+import { AttentionFeed } from '@/components/dashboard/attention-feed';
+import { TodayFocus } from '@/components/dashboard/today-focus';
+import { ProjectHealth } from '@/components/dashboard/project-health';
 import { AiInsightsWidget } from '@/components/ai/ai-insights-widget';
 import { cn } from '@/lib/utils';
 
@@ -75,37 +76,37 @@ export default function DashboardPage() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
+      <div className="space-y-4">
         {/* Greeting / context */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-sm font-medium text-primary">
+            <p className="text-xs font-medium uppercase tracking-wider text-primary num">
               {format(new Date(), 'EEEE, MMMM d')}
             </p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
+            <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-[28px]">
               {firstName ? `Good to see you, ${firstName}` : 'Welcome back'}
             </h1>
-            <p className="mt-1 text-muted-foreground">
-              Here&apos;s what&apos;s happening across your business today.
+            <p className="mt-1 text-sm text-muted-foreground">
+              Today at a glance — cash, capacity, and what needs you first.
             </p>
           </div>
           {/* Quick actions */}
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/time-tracker"
-              className={cn(buttonVariants({ variant: 'outline', size: 'default' }))}
+              className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
             >
               <Timer className="mr-2 h-4 w-4" />
               Start Timer
             </Link>
             <Link
               href="/finance"
-              className={cn(buttonVariants({ variant: 'outline', size: 'default' }))}
+              className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
             >
               <ReceiptText className="mr-2 h-4 w-4" />
               New Invoice
             </Link>
-            <Link href="/projects" className={buttonVariants({ variant: 'default', size: 'default' })}>
+            <Link href="/projects" className={buttonVariants({ variant: 'default', size: 'sm' })}>
               <Plus className="mr-2 h-4 w-4" />
               New Project
             </Link>
@@ -114,33 +115,43 @@ export default function DashboardPage() {
 
         {isLoading ? (
           /* ---------------- Loading skeleton ---------------- */
-          <div className="space-y-6">
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, i) => (
+          <div className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+              {Array.from({ length: 5 }).map((_, i) => (
                 <StatsCardSkeleton key={i} />
               ))}
             </div>
-            <div className="grid gap-6 lg:grid-cols-2">
-              {Array.from({ length: 2 }).map((_, i) => (
-                <Card key={i} className="p-6">
-                  <Skeleton className="mb-3 h-4 w-[160px]" />
-                  <Skeleton className="mb-4 h-3 w-[220px]" />
-                  <Skeleton className="h-[260px] w-full" />
-                </Card>
-              ))}
-            </div>
-            <div className="grid gap-6 lg:grid-cols-2">
-              {Array.from({ length: 2 }).map((_, i) => (
-                <Card key={i} className="p-6">
+            <div className="grid gap-4 lg:grid-cols-3">
+              <div className="space-y-4 lg:col-span-2">
+                <Card className="p-4">
                   <Skeleton className="mb-3 h-4 w-[140px]" />
-                  <Skeleton className="mb-4 h-3 w-[200px]" />
                   <div className="space-y-3">
-                    {Array.from({ length: 4 }).map((_, j) => (
-                      <Skeleton key={j} className="h-9 w-full" />
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <Skeleton key={i} className="h-10 w-full" />
                     ))}
                   </div>
                 </Card>
-              ))}
+                <div className="grid gap-4 md:grid-cols-2">
+                  {Array.from({ length: 2 }).map((_, i) => (
+                    <Card key={i} className="p-4">
+                      <Skeleton className="mb-3 h-4 w-[120px]" />
+                      <Skeleton className="h-[260px] w-full" />
+                    </Card>
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-4">
+                {Array.from({ length: 2 }).map((_, i) => (
+                  <Card key={i} className="p-4">
+                    <Skeleton className="mb-3 h-4 w-[110px]" />
+                    <div className="space-y-3">
+                      {Array.from({ length: 4 }).map((_, j) => (
+                        <Skeleton key={j} className="h-10 w-full" />
+                      ))}
+                    </div>
+                  </Card>
+                ))}
+              </div>
             </div>
           </div>
         ) : isError ? (
@@ -155,18 +166,19 @@ export default function DashboardPage() {
         ) : (
           /* ---------------- Live data ---------------- */
           <>
-            {/* KPI Grid */}
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {/* KPI strip */}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
               <StatCard
-                title="Revenue This Month"
+                compact
+                title="Revenue (month)"
                 value={formatCurrency(data!.revenueThisMonth, currency)}
-                description={
-                  data!.revenueThisMonthTrend !== null
-                    ? 'vs last month'
-                    : 'No revenue last month'
+                description="vs last month"
+                icon={TrendingUp}
+                trend={
+                  data!.revenueThisMonthTrend !== null && data!.revenueThisMonthTrend < 0
+                    ? 'down'
+                    : 'up'
                 }
-                icon={DollarSign}
-                trend={data!.revenueThisMonthTrend !== null && data!.revenueThisMonthTrend < 0 ? 'down' : 'up'}
                 trendValue={
                   data!.revenueThisMonthTrend !== null
                     ? formatTrend(data!.revenueThisMonthTrend)
@@ -174,63 +186,64 @@ export default function DashboardPage() {
                 }
               />
               <StatCard
-                title="Active Projects"
+                compact
+                title="Net profit"
+                value={formatCurrency(data!.profitThisMonth, currency)}
+                description={
+                  data!.revenueThisMonth > 0
+                    ? `${Math.round((data!.profitThisMonth / data!.revenueThisMonth) * 100)}% margin`
+                    : 'No revenue yet'
+                }
+                icon={data!.profitThisMonth >= 0 ? Wallet : TrendingDown}
+                trend={data!.profitThisMonth >= 0 ? 'up' : 'down'}
+                trendValue={data!.profitThisMonth >= 0 ? 'profit' : 'loss'}
+              />
+              <StatCard
+                compact
+                title="Active projects"
                 value={String(data!.activeProjects)}
-                description={`${data!.projectsEndingSoon} ending soon`}
+                description={`${data!.projectsEndingSoon} ending in 14 days`}
                 icon={FolderKanban}
               />
               <StatCard
-                title="Active Clients"
-                value={String(data!.activeClients)}
-                description={
-                  data!.clientsCreatedThisMonth > 0
-                    ? 'new clients this month'
-                    : 'No new clients this month'
-                }
-                icon={Users}
-                trend={data!.clientsCreatedThisMonth > 0 ? 'up' : undefined}
-                trendValue={
-                  data!.clientsCreatedThisMonth > 0
-                    ? `+${data!.clientsCreatedThisMonth}`
-                    : undefined
-                }
-              />
-              <StatCard
-                title="Hours This Week"
+                compact
+                title="Hours this week"
                 value={formatHours(data!.hoursThisWeek)}
                 description={`${data!.avgHoursPerDay}h avg/day`}
                 icon={Clock}
               />
               <StatCard
-                title="Outstanding Invoices"
+                compact
+                title="Outstanding"
                 value={formatCurrency(data!.outstandingTotal, currency)}
-                description={`${data!.outstandingCount} invoice${data!.outstandingCount === 1 ? '' : 's'} unpaid`}
+                description={`${data!.outstandingCount} unpaid · ${data!.overdueCount} overdue`}
                 icon={ReceiptText}
-              />
-              <StatCard
-                title="Tasks Due Today"
-                value={String(tasksDue.length)}
-                description="Due today or overdue"
-                icon={ListChecks}
-                trend={tasksDue.length > 0 ? 'down' : 'up'}
-                trendValue={tasksDue.length > 0 ? 'needs attention' : 'all clear'}
+                trend={data!.overdueCount > 0 ? 'down' : 'up'}
+                trendValue={data!.overdueCount > 0 ? 'action needed' : 'all clear'}
               />
             </div>
 
-            {/* AI Insights Widget */}
+            {/* Command center grid */}
+            <div className="grid gap-4 lg:grid-cols-3">
+              <div className="space-y-4 lg:col-span-2">
+                <AttentionFeed
+                  invoices={data!.overdueInvoices}
+                  tasks={tasksDue}
+                  projects={data!.projectHealth}
+                  currency={currency}
+                />
+                <div className="grid gap-4 md:grid-cols-2">
+                  <RevenueChart data={data!.revenueChart} currency={currency} />
+                  <ProductivityChart data={data!.productivityChart} />
+                </div>
+              </div>
+              <div className="space-y-4">
+                <TodayFocus tasks={tasksDue} />
+                <ProjectHealth projects={data!.projectHealth} />
+              </div>
+            </div>
+
             <AiInsightsWidget />
-
-            {/* Charts Row */}
-            <div className="grid gap-6 lg:grid-cols-2">
-              <RevenueChart data={data!.revenueChart} currency={currency} />
-              <ProductivityChart data={data!.productivityChart} />
-            </div>
-
-            {/* Bottom Row */}
-            <div className="grid gap-6 lg:grid-cols-2">
-              <RecentActivity activities={data!.recentActivity} />
-              <UpcomingDeadlines deadlines={data!.upcomingDeadlines} />
-            </div>
           </>
         )}
       </div>

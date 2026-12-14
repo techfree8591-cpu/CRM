@@ -31,7 +31,7 @@ import { taskFormSchema, type TaskFormData } from '@/validations/task';
 import { taskStatusOptions, taskPriorityOptions } from './task-status-config';
 
 export function TaskFormDialog() {
-  const { isFormOpen, editingTask, closeForm } = useTaskStore();
+  const { isFormOpen, editingTask, formDefaults, closeForm } = useTaskStore();
   const { data: projects = [] } = useProjects();
   const createTaskMutation = useCreateTask();
   const updateTaskMutation = useUpdateTask();
@@ -88,7 +88,7 @@ export function TaskFormDialog() {
       reset({
         title: '',
         description: '',
-        project_id: '',
+        project_id: formDefaults?.project_id || '',
         milestone_id: '',
         status: 'todo',
         priority: 'medium',
@@ -99,7 +99,7 @@ export function TaskFormDialog() {
         estimated_minutes: '',
       });
     }
-  }, [isFormOpen, editingTask, reset]);
+  }, [isFormOpen, editingTask, formDefaults, reset]);
 
   const onSubmit = async (data: TaskFormData) => {
     if (editingTask) {

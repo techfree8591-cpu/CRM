@@ -15,12 +15,14 @@ interface TaskStore {
   isFormOpen: boolean;
   isDeleteOpen: boolean;
   editingTask: Task | null;
+  /** Prefill values for a brand-new task (contextual quick-create). */
+  formDefaults: { project_id?: string } | null;
 
   // UI Actions
   setView: (view: TaskView) => void;
   setSearchParams: (params: Partial<TaskSearchParams>) => void;
   setSelectedTask: (task: Task | null) => void;
-  openForm: (task?: Task) => void;
+  openForm: (task?: Task, defaults?: { project_id?: string }) => void;
   closeForm: () => void;
   openDelete: (task: Task) => void;
   closeDelete: () => void;
@@ -43,6 +45,7 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
   isFormOpen: false,
   isDeleteOpen: false,
   editingTask: null,
+  formDefaults: null,
 
   // UI Actions
   setView: (view) => set({ view }),
@@ -54,9 +57,14 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
 
   setSelectedTask: (task) => set({ selectedTask: task }),
 
-  openForm: (task) => set({ isFormOpen: true, editingTask: task || null }),
+  openForm: (task, defaults) =>
+    set({
+      isFormOpen: true,
+      editingTask: task || null,
+      formDefaults: task ? null : defaults || null,
+    }),
 
-  closeForm: () => set({ isFormOpen: false, editingTask: null }),
+  closeForm: () => set({ isFormOpen: false, editingTask: null, formDefaults: null }),
 
   openDelete: (task) => set({ isDeleteOpen: true, selectedTask: task }),
 

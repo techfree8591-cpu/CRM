@@ -13,6 +13,8 @@ interface FinanceStore {
   // Dialogs
   isInvoiceFormOpen: boolean;
   editingInvoice: InvoiceListItem | null;
+  /** Prefill values for a brand-new invoice (contextual quick-create). */
+  invoiceDefaults: { client_id?: string; project_id?: string } | null;
   isDeleteInvoiceOpen: boolean;
   deleteInvoiceTarget: InvoiceListItem | null;
 
@@ -24,7 +26,10 @@ interface FinanceStore {
   // Actions
   setSearchParams: (params: Partial<FinanceSearchParams>) => void;
   setSelectedInvoice: (invoice: InvoiceListItem | null) => void;
-  openInvoiceForm: (invoice?: InvoiceListItem) => void;
+  openInvoiceForm: (
+    invoice?: InvoiceListItem,
+    defaults?: { client_id?: string; project_id?: string }
+  ) => void;
   closeInvoiceForm: () => void;
   openDeleteInvoice: (invoice: InvoiceListItem) => void;
   closeDeleteInvoice: () => void;
@@ -44,6 +49,7 @@ export const useFinanceStore = create<FinanceStore>((set) => ({
 
   isInvoiceFormOpen: false,
   editingInvoice: null,
+  invoiceDefaults: null,
   isDeleteInvoiceOpen: false,
   deleteInvoiceTarget: null,
 
@@ -59,9 +65,14 @@ export const useFinanceStore = create<FinanceStore>((set) => ({
 
   setSelectedInvoice: (invoice) => set({ selectedInvoice: invoice }),
 
-  openInvoiceForm: (invoice) =>
-    set({ isInvoiceFormOpen: true, editingInvoice: invoice || null }),
-  closeInvoiceForm: () => set({ isInvoiceFormOpen: false, editingInvoice: null }),
+  openInvoiceForm: (invoice, defaults) =>
+    set({
+      isInvoiceFormOpen: true,
+      editingInvoice: invoice || null,
+      invoiceDefaults: invoice ? null : defaults || null,
+    }),
+  closeInvoiceForm: () =>
+    set({ isInvoiceFormOpen: false, editingInvoice: null, invoiceDefaults: null }),
 
   openDeleteInvoice: (invoice) =>
     set({ isDeleteInvoiceOpen: true, deleteInvoiceTarget: invoice }),

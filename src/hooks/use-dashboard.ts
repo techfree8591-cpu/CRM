@@ -4,8 +4,10 @@ import { useQueries } from '@tanstack/react-query';
 import {
   eachDayOfInterval,
   format,
+  isBefore,
   isSameMonth,
   parseISO,
+  startOfDay,
   startOfMonth,
   startOfWeek,
   startOfYear,
@@ -15,12 +17,15 @@ import {
   fetchCompletedTasksThisWeek,
   fetchDashboardClientCounts,
   fetchDashboardProjectCounts,
+  fetchDashboardProjectHealth,
   fetchExpenses,
   fetchOutstandingInvoices,
   fetchPaidInvoices,
   fetchRecentActivity,
   fetchTimeEntriesThisWeek,
   fetchUpcomingDeadlines,
+  type DashboardProject,
+  type OutstandingInvoice,
   type RecentActivityItem,
   type UpcomingDeadline,
 } from '@/queries/dashboard';
@@ -48,6 +53,8 @@ export interface DashboardData {
   revenueThisMonth: number;
   revenueThisMonthTrend: number | null; // % vs previous month; null when no baseline
   revenueThisYear: number;
+  expensesThisMonth: number;
+  profitThisMonth: number;
   activeClients: number;
   clientsCreatedThisMonth: number;
   activeProjects: number;
@@ -56,6 +63,10 @@ export interface DashboardData {
   avgHoursPerDay: number;
   outstandingTotal: number;
   outstandingCount: number;
+  overdueTotal: number;
+  overdueCount: number;
+  overdueInvoices: OutstandingInvoice[];
+  projectHealth: DashboardProject[];
   upcomingDeadlines: UpcomingDeadline[];
   recentActivity: RecentActivityItem[];
   revenueChart: RevenueChartPoint[];
@@ -102,6 +113,11 @@ export function useDashboard(): UseDashboardResult {
         staleTime: STALE_MEDIUM,
       },
       {
+        queryKey: [...dashboardKeys.all, 'project-health'],
+        queryFn: fetchDashboardProjectHealth,
+        staleTime: STALE_SHORT,
+      },
+      {
         queryKey: [...dashboardKeys.all, 'expenses'],
         queryFn: fetchExpenses,
         staleTime: STALE_MEDIUM,
@@ -129,6 +145,7 @@ export function useDashboard(): UseDashboardResult {
         upcomingDeadlines,
         paidInvoices,
         outstandingInvoices,
+        projectHealth,
         expenses,
         timeEntries,
         completedTasks,
@@ -167,6 +184,22 @@ export function useDashboard(): UseDashboardResult {
         (sum, inv) => sum + (Number(inv.total) || 0),
         0
       );
+
+      // ---- Expenses + net profit (current month) ----
+      let expensesThisMonth = 0;
+      for (const exp of expenses.data ?? []) {
+        if (isSameMonth(parseISO(exp.date), thisMonthStart)) {
+          expensesThisMonth += Number(exp.amount) || 0;
+        }
+      }
+      const profitThisMonth = revenueThisMonth - expensesThisMonth;
+
+      // ---- Overdue invoices (past due date and still unpaid) ----
+      const todayStart = startOfDay(now);
+      const overdueInvoices = outstandingList.filter(
+        (inv) => inv.status === 'overdue' || isBefore(parseISO(inv.due_date), todayStart)
+      );
+      const overdueTotal = overdueInvoices.reduce((sum, inv) => sum + (Number(inv.total) || 0), 0);
 
       // ---- Hours this week ----
       const entries = timeEntries.data ?? [];
@@ -242,6 +275,8 @@ export function useDashboard(): UseDashboardResult {
         revenueThisMonth,
         revenueThisMonthTrend,
         revenueThisYear,
+        expensesThisMonth,
+        profitThisMonth,
         activeClients: clientCounts.data?.active ?? 0,
         clientsCreatedThisMonth: clientCounts.data?.createdThisMonth ?? 0,
         activeProjects: projectCounts.data?.active ?? 0,
@@ -250,6 +285,10 @@ export function useDashboard(): UseDashboardResult {
         avgHoursPerDay: Math.round((hoursThisWeek / daysElapsed) * 10) / 10,
         outstandingTotal,
         outstandingCount: outstandingList.length,
+        overdueTotal,
+        overdueCount: overdueInvoices.length,
+        overdueInvoices,
+        projectHealth: projectHealth.data ?? [],
         upcomingDeadlines: upcomingDeadlines.data ?? [],
         recentActivity: recentActivity.data ?? [],
         revenueChart,

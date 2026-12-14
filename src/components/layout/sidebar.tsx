@@ -13,14 +13,12 @@ import {
   BookOpen,
   BarChart3,
   Settings,
-  ChevronLeft,
   ChevronRight,
   PanelLeft,
   X,
   Sparkles,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
 import {
   Tooltip,
   TooltipContent,
@@ -38,7 +36,6 @@ interface NavItem {
   name: string;
   href: string;
   icon: typeof LayoutDashboard;
-  shortcut?: string;
 }
 
 const sections: Array<{ label: string; items: NavItem[] }> = [
@@ -84,7 +81,9 @@ function NavLink({
   collapsed: boolean;
   onNavigate?: () => void;
 }) {
-  const isActive = pathname.startsWith(item.href);
+  const isActive =
+    pathname === item.href || pathname.startsWith(`${item.href}/`);
+
   const link = (
     <Link
       href={item.href}
@@ -92,24 +91,25 @@ function NavLink({
       aria-current={isActive ? 'page' : undefined}
       aria-label={collapsed ? item.name : undefined}
       className={cn(
-        'group relative flex items-center gap-3 rounded-lg text-sm font-medium transition-all duration-150',
-        collapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2',
+        'group relative flex items-center gap-2.5 rounded-md text-[13px] font-medium transition-colors duration-150',
+        collapsed ? 'h-9 justify-center px-0' : 'h-8 px-2.5',
         isActive
           ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-          : 'text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
+          : 'text-sidebar-foreground/65 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground'
       )}
     >
+      {isActive && (
+        <span className="absolute left-0 top-1/2 h-4 w-[2px] -translate-y-1/2 rounded-full bg-sidebar-primary" />
+      )}
       <item.icon
         className={cn(
-          'h-[18px] w-[18px] shrink-0 transition-colors',
-          isActive ? 'text-sidebar-primary' : 'text-sidebar-foreground/60 group-hover:text-sidebar-foreground'
+          'h-4 w-4 shrink-0 transition-colors',
+          isActive
+            ? 'text-sidebar-primary'
+            : 'text-sidebar-foreground/50 group-hover:text-sidebar-foreground/80'
         )}
       />
       {!collapsed && <span className="truncate">{item.name}</span>}
-      {/* Active indicator */}
-      {isActive && (
-        <span className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-sidebar-primary" />
-      )}
     </Link>
   );
 
@@ -131,20 +131,29 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: Side
   const content = (
     <>
       {/* Brand / workspace identity */}
-      <div className={cn('flex h-16 items-center', collapsed ? 'justify-center px-2' : 'gap-3 px-5')}>
+      <div
+        className={cn(
+          'flex h-14 shrink-0 items-center border-b border-sidebar-border',
+          collapsed ? 'justify-center px-2' : 'gap-3 px-4'
+        )}
+      >
         <Link
           href="/dashboard"
           onClick={onMobileClose}
-          className={cn('flex items-center gap-3', collapsed && 'justify-center')}
+          className={cn('flex items-center gap-2.5', collapsed && 'justify-center')}
           aria-label="Freelancer CRM — Dashboard"
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sidebar-primary text-sidebar-primary-foreground shadow-sm">
-            <Sparkles className="h-5 w-5" />
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground">
+            <Sparkles className="h-4 w-4" />
           </div>
           {!collapsed && (
             <div className="min-w-0 leading-tight">
-              <p className="truncate text-[15px] font-semibold tracking-tight">Freelancer CRM</p>
-              <p className="truncate text-[11px] text-sidebar-foreground/60">Personal business OS</p>
+              <p className="truncate text-[13px] font-semibold tracking-tight">
+                Freelancer CRM
+              </p>
+              <p className="truncate text-[10px] text-sidebar-foreground/45">
+                Personal business OS
+              </p>
             </div>
           )}
         </Link>
@@ -154,24 +163,35 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: Side
       <button
         type="button"
         onClick={onMobileClose}
-        className="absolute right-3 top-4 rounded-md p-1 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground lg:hidden"
+        className="absolute right-3 top-3.5 rounded-md p-1 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground lg:hidden"
         aria-label="Close sidebar"
       >
         <X className="h-4 w-4" />
       </button>
 
       {/* Main navigation */}
-      <nav className={cn('flex-1 space-y-5 overflow-y-auto py-4', collapsed ? 'px-2' : 'px-3')}>
+      <nav
+        className={cn(
+          'flex-1 overflow-y-auto py-3',
+          collapsed ? 'space-y-4 px-2' : 'space-y-4 px-2.5'
+        )}
+      >
         {sections.map((section) => (
           <div key={section.label}>
             {!collapsed && (
-              <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-sidebar-foreground/40 uppercase">
+              <p className="mb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-sidebar-foreground/35">
                 {section.label}
               </p>
             )}
-            <div className="space-y-0.5">
+            <div className="space-y-px">
               {section.items.map((item) => (
-                <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} onNavigate={onMobileClose} />
+                <NavLink
+                  key={item.href}
+                  item={item}
+                  pathname={pathname}
+                  collapsed={collapsed}
+                  onNavigate={onMobileClose}
+                />
               ))}
             </div>
           </div>
@@ -179,30 +199,40 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: Side
       </nav>
 
       {/* Bottom: settings + collapse */}
-      <div className={cn('space-y-0.5 border-t border-sidebar-border py-3', collapsed ? 'px-2' : 'px-3')}>
+      <div
+        className={cn(
+          'shrink-0 space-y-px border-t border-sidebar-border py-2',
+          collapsed ? 'px-2' : 'px-2.5'
+        )}
+      >
         {bottomItems.map((item) => (
-          <NavLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} onNavigate={onMobileClose} />
+          <NavLink
+            key={item.href}
+            item={item}
+            pathname={pathname}
+            collapsed={collapsed}
+            onNavigate={onMobileClose}
+          />
         ))}
-        <div className={cn('hidden pt-2 lg:block', collapsed && 'flex justify-center')}>
-          <Button
-            variant="ghost"
-            size={collapsed ? 'icon' : 'sm'}
+        <div className={cn('hidden pt-1 lg:block', collapsed && 'flex justify-center')}>
+          <button
+            type="button"
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             className={cn(
-              'w-full justify-start gap-3 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground',
-              collapsed && 'w-9 justify-center px-0'
+              'flex h-8 items-center gap-2.5 rounded-md text-[13px] font-medium text-sidebar-foreground/55 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground',
+              collapsed ? 'w-9 justify-center px-0' : 'w-full px-2.5'
             )}
             onClick={onToggle}
           >
             {collapsed ? (
-              <ChevronRight className="h-[18px] w-[18px]" />
+              <ChevronRight className="h-4 w-4" />
             ) : (
               <>
-                <PanelLeft className="h-[18px] w-[18px]" />
+                <PanelLeft className="h-4 w-4" />
                 <span>Collapse</span>
               </>
             )}
-          </Button>
+          </button>
         </div>
       </div>
     </>
@@ -214,7 +244,7 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: Side
       <aside
         className={cn(
           'relative hidden h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-300 lg:flex',
-          collapsed ? 'w-[68px]' : 'w-[248px]'
+          collapsed ? 'w-[60px]' : 'w-[232px]'
         )}
       >
         {content}
@@ -238,7 +268,7 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: Side
         />
         <aside
           className={cn(
-            'relative flex h-full w-[272px] max-w-[85vw] flex-col border-r border-sidebar-border bg-sidebar shadow-dialog transition-transform duration-300',
+            'relative flex h-full w-[260px] max-w-[85vw] flex-col border-r border-sidebar-border bg-sidebar shadow-dialog transition-transform duration-300',
             mobileOpen ? 'translate-x-0' : '-translate-x-full'
           )}
         >

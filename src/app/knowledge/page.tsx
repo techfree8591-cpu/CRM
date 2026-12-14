@@ -62,7 +62,7 @@ export default function KnowledgePage() {
   if (isLoading) {
     return (
       <DashboardLayout>
-        <div className="space-y-6">
+        <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div className="space-y-2">
               <Skeleton className="h-8 w-[180px]" />
@@ -71,7 +71,7 @@ export default function KnowledgePage() {
             <Skeleton className="h-9 w-[120px]" />
           </div>
           <Skeleton className="h-9 w-full" />
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
               <Skeleton key={i} className="h-[160px]" />
             ))}
@@ -117,7 +117,7 @@ export default function KnowledgePage() {
             onClick={() => setSearchParams({ category: '' })}
           >
             All
-            <Badge variant="secondary" className="ml-2 h-5 px-1.5 text-xs">
+            <Badge variant="secondary" className="num ml-2 h-5 px-1.5 text-xs">
               {articles.length}
             </Badge>
           </Button>
@@ -136,7 +136,7 @@ export default function KnowledgePage() {
               >
                 <span className={`mr-1.5 h-1.5 w-1.5 rounded-full ${meta.color}`} />
                 {meta.label}
-                <Badge variant="secondary" className="ml-2 h-5 px-1.5 text-xs">
+                <Badge variant="secondary" className="num ml-2 h-5 px-1.5 text-xs">
                   {categoryCounts.get(cat) ?? 0}
                 </Badge>
               </Button>
@@ -158,6 +158,7 @@ export default function KnowledgePage() {
         {/* Article Grid */}
         {filtered.length === 0 ? (
           <EmptyState
+            compact
             icon={BookOpen}
             title="No articles found"
             description={
@@ -172,7 +173,7 @@ export default function KnowledgePage() {
             }
           />
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {filtered.map((article) => {
               const meta = knowledgeCategoryMeta(article.category);
               return (
@@ -218,7 +219,7 @@ export default function KnowledgePage() {
                         <span className={`mr-1 h-1.5 w-1.5 rounded-full ${meta.color}`} />
                         {meta.label}
                       </Badge>
-                      <span className="text-xs text-muted-foreground">
+                      <span className="num text-xs text-muted-foreground">
                         {formatDistanceToNow(new Date(article.updated_at), { addSuffix: true })}
                       </span>
                     </div>

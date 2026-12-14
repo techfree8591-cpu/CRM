@@ -56,10 +56,10 @@ export function CalendarAgendaView({
 
   if (groups.size === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-16 text-center">
-        <CalendarClock className="h-10 w-10 text-muted-foreground/50" />
-        <h3 className="mt-3 text-base font-semibold">Nothing scheduled</h3>
-        <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed px-4 py-8 text-center">
+        <CalendarClock className="h-7 w-7 text-muted-foreground/50" />
+        <h3 className="mt-2.5 text-[13px] font-semibold">Nothing scheduled</h3>
+        <p className="mt-1 max-w-sm text-xs text-muted-foreground">
           No events, deadlines, or time blocks in this period. Drag across the week grid
           to create a deep-work block.
         </p>
@@ -68,7 +68,7 @@ export function CalendarAgendaView({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {Array.from(groups.entries()).map(([dateStr, group]) => (
         <div key={dateStr}>
           <div className="mb-2 flex items-center gap-2">

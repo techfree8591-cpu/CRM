@@ -1,15 +1,19 @@
 'use client';
 
+import { useState } from 'react';
 import {
   Building2,
   CalendarDays,
+  Check,
+  Copy,
   FolderKanban,
   History,
   Pencil,
+  Printer,
   ReceiptText,
   Trash2,
 } from 'lucide-react';
-import { format, parseISO } from 'date-fns';
+import { differenceInCalendarDays, format, parseISO } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -39,9 +43,11 @@ import {
 } from '@/hooks/use-finance';
 import { useFinanceStore } from '@/stores/finance-store';
 import { useAuth } from '@/components/providers/auth-provider';
-import { formatCurrencyPrecise } from '@/lib/format';
 import { effectiveStatus, invoiceStatusLabel } from '@/queries/finance';
 import { InvoiceAssistantPanel } from '@/components/ai/invoice-assistant-panel';
+import { InvoicePrintPreview } from '@/components/finance/invoice-print-preview';
+import { formatCurrencyPrecise, formatCurrency } from '@/lib/format';
+import type { InvoiceDetail, Profile } from '@/types/database';
 
 const statusBadgeVariant: Record<string, 'default' | 'secondary' | 'outline' | 'destructive'> = {
   draft: 'outline',
@@ -50,6 +56,50 @@ const statusBadgeVariant: Record<string, 'default' | 'secondary' | 'outline' | '
   overdue: 'destructive',
   cancelled: 'outline',
 };
+
+/** Plain-text reminder a freelancer can paste into email/WhatsApp. */
+function buildPaymentReminder(
+  invoice: InvoiceDetail,
+  currency: string,
+  profile: Profile | null
+): string {
+  const clientName = invoice.client?.name?.split(' ')[0] || invoice.client?.company || 'there';
+  const total = formatCurrency(Number(invoice.total), currency);
+  const dueDate = format(parseISO(invoice.due_date), 'MMM d, yyyy');
+  const daysLate = differenceInCalendarDays(new Date(), parseISO(invoice.due_date));
+
+  const lines: string[] = [`Hi ${clientName},`, ''];
+
+  if (daysLate > 0) {
+    lines.push(
+      `A quick reminder that invoice ${invoice.invoice_number} for ${total} is now ${daysLate} day${daysLate === 1 ? '' : 's'} past due (due ${dueDate}).`
+    );
+  } else {
+    lines.push(
+      `A friendly reminder that invoice ${invoice.invoice_number} for ${total} is due on ${dueDate}.`
+    );
+  }
+
+  if (invoice.project?.name) {
+    lines.push('', `Project: ${invoice.project.name}`);
+  }
+
+  lines.push(
+    '',
+    'Payment details are on the invoice. If this has already been handled, please disregard this note — and thank you.',
+    '',
+    'Best regards,',
+    profile?.full_name || '',
+    profile?.company_name ? `${profile.company_name}` : ''
+  );
+
+  return lines
+    .filter((line, index, arr) => !(line === '' && arr[index - 1] === '' && index === arr.length - 1))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 
 function ActivityList({ invoiceId }: { invoiceId: string }) {
   const { data: activities, isLoading, isError, error, refetch } = useInvoiceActivities(invoiceId);
@@ -108,11 +158,25 @@ export function InvoiceDetailSheet() {
   );
   const markPaid = useMarkInvoicePaid();
 
+  const [printOpen, setPrintOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+
   const eff = invoice ? effectiveStatus(invoice) : null;
+
+  const handleCopyReminder = async () => {
+    if (!invoice) return;
+    try {
+      await navigator.clipboard.writeText(buildPaymentReminder(invoice, currency, profile));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   return (
     <Sheet open={!!selectedInvoice} onOpenChange={(open) => !open && setSelectedInvoice(null)}>
-      <SheetContent className="w-full sm:max-w-lg">
+      <SheetContent side="right" className="w-full gap-0 sm:max-w-2xl">
         <SheetHeader>
           {isLoading ? (
             <Skeleton className="h-6 w-40" />
@@ -148,43 +212,59 @@ export function InvoiceDetailSheet() {
         ) : (
           <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-4">
             {/* Quick actions */}
-            {invoice.status !== 'paid' && (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setSelectedInvoice(null);
-                    openInvoiceForm(invoice);
-                  }}
-                >
-                  <Pencil className="mr-1 h-3.5 w-3.5" />
-                  Edit
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => setPrintOpen(true)}>
+                <Printer className="mr-1 h-3.5 w-3.5" />
+                Preview / Print
+              </Button>
+              {invoice.status !== 'paid' && invoice.status !== 'cancelled' && (
+                <Button variant="outline" size="sm" onClick={handleCopyReminder}>
+                  {copied ? (
+                    <Check className="mr-1 h-3.5 w-3.5 text-emerald-500" />
+                  ) : (
+                    <Copy className="mr-1 h-3.5 w-3.5" />
+                  )}
+                  {copied ? 'Reminder copied' : 'Copy reminder'}
                 </Button>
-                {invoice.status === 'sent' && (
+              )}
+              {invoice.status !== 'paid' && (
+                <>
                   <Button
+                    variant="outline"
                     size="sm"
-                    className="bg-emerald-600 hover:bg-emerald-700"
-                    disabled={markPaid.isPending}
-                    onClick={() => markPaid.mutate(invoice)}
+                    onClick={() => {
+                      setSelectedInvoice(null);
+                      openInvoiceForm(invoice);
+                    }}
                   >
-                    Mark as paid
+                    <Pencil className="mr-1 h-3.5 w-3.5" />
+                    Edit
                   </Button>
-                )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-destructive hover:text-destructive"
-                  onClick={() => {
-                    setSelectedInvoice(null);
-                    openDeleteInvoice(invoice);
-                  }}
-                >
-                  <Trash2 className="mr-1 h-3.5 w-3.5" />
-                  Delete
-                </Button>
-              </div>
-            )}
+                  {invoice.status === 'sent' && (
+                    <Button
+                      size="sm"
+                      className="bg-emerald-600 hover:bg-emerald-700"
+                      disabled={markPaid.isPending}
+                      onClick={() => markPaid.mutate(invoice)}
+                    >
+                      Mark as paid
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => {
+                      setSelectedInvoice(null);
+                      openDeleteInvoice(invoice);
+                    }}
+                  >
+                    <Trash2 className="mr-1 h-3.5 w-3.5" />
+                    Delete
+                  </Button>
+                </>
+              )}
+            </div>
 
             {/* Client / project */}
             <div className="grid grid-cols-2 gap-3">
@@ -296,6 +376,16 @@ export function InvoiceDetailSheet() {
               </TabsContent>
             </Tabs>
           </div>
+        )}
+
+        {invoice && (
+          <InvoicePrintPreview
+            invoice={invoice}
+            currency={currency}
+            profile={profile}
+            open={printOpen}
+            onOpenChange={setPrintOpen}
+          />
         )}
       </SheetContent>
     </Sheet>

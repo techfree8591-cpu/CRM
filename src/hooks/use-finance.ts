@@ -15,6 +15,7 @@ import {
   fetchMonthlyFinance,
   fetchRevenueByClient,
   fetchRevenueByProject,
+  fetchUnbilledTime,
   getNextInvoiceNumber,
   markInvoicePaid,
   updateExpense,
@@ -46,6 +47,7 @@ export const financeKeys = {
   revenueByClient: ['finance', 'revenue-by-client'] as const,
   revenueByProject: ['finance', 'revenue-by-project'] as const,
   expenses: (params: FetchExpensesParams) => ['finance', 'expenses', params] as const,
+  unbilled: ['finance', 'unbilled-time'] as const,
   invoiceActivities: (id: string) => ['finance', 'invoice-activities', id] as const,
   expenseActivities: (id: string) => ['finance', 'expense-activities', id] as const,
 };
@@ -108,6 +110,14 @@ export function useRevenueByProject() {
     queryKey: financeKeys.revenueByProject,
     queryFn: fetchRevenueByProject,
     staleTime: 60 * 1000,
+  });
+}
+
+export function useUnbilledTime() {
+  return useQuery({
+    queryKey: financeKeys.unbilled,
+    queryFn: fetchUnbilledTime,
+    staleTime: 30 * 1000,
   });
 }
 

@@ -1,5 +1,13 @@
 import { createClient } from '@/lib/supabase/client';
-import { addDays, startOfMonth, startOfWeek, subMonths } from 'date-fns';
+import {
+  addDays,
+  differenceInCalendarDays,
+  parseISO,
+  startOfDay,
+  startOfMonth,
+  startOfWeek,
+  subMonths,
+} from 'date-fns';
 import type { Activity, Expense, Invoice, Project, Task, TimeEntry } from '@/types/database';
 
 const supabase = createClient();
@@ -70,6 +78,96 @@ export async function fetchDashboardProjectCounts() {
   };
 }
 
+// ============================================================
+// PROJECT HEALTH (deterministic, timeline-vs-progress)
+// ============================================================
+
+export type ProjectHealthLevel = 'on_track' | 'watch' | 'at_risk' | 'overdue';
+
+export interface DashboardProject {
+  id: string;
+  name: string;
+  status: Project['status'];
+  progress: number;
+  deadline: string | null;
+  client_name: string | null;
+  health: ProjectHealthLevel;
+  expected_progress: number | null;
+}
+
+const HEALTH_ORDER: Record<ProjectHealthLevel, number> = {
+  overdue: 0,
+  at_risk: 1,
+  watch: 2,
+  on_track: 3,
+};
+
+function computeProjectHealth(project: {
+  progress: number;
+  start_date: string | null;
+  deadline: string | null;
+}): { health: ProjectHealthLevel; expected_progress: number | null } {
+  const progress = Math.min(100, Math.max(0, Number(project.progress) || 0));
+
+  if (!project.deadline) {
+    return { health: progress > 0 ? 'on_track' : 'watch', expected_progress: null };
+  }
+
+  const today = startOfDay(new Date());
+  const deadline = startOfDay(parseISO(project.deadline));
+
+  if (deadline < today) {
+    return { health: 'overdue', expected_progress: 100 };
+  }
+
+  if (project.start_date) {
+    const start = startOfDay(parseISO(project.start_date));
+    const totalDays = Math.max(1, differenceInCalendarDays(deadline, start));
+    const elapsedDays = Math.max(0, differenceInCalendarDays(today, start));
+    const expected = Math.min(100, Math.round((elapsedDays / totalDays) * 100));
+    const deficit = expected - progress;
+    if (deficit >= 35) return { health: 'at_risk', expected_progress: expected };
+    if (deficit >= 15) return { health: 'watch', expected_progress: expected };
+    return { health: 'on_track', expected_progress: expected };
+  }
+
+  const daysLeft = differenceInCalendarDays(deadline, today);
+  if (daysLeft <= 3 && progress < 80) return { health: 'at_risk', expected_progress: null };
+  if (daysLeft <= 7 && progress < 60) return { health: 'watch', expected_progress: null };
+  return { health: 'on_track', expected_progress: null };
+}
+
+export async function fetchDashboardProjectHealth(): Promise<DashboardProject[]> {
+  const { data, error } = await supabase
+    .from('projects')
+    .select('id, name, status, progress, start_date, deadline, clients ( name )')
+    .in('status', ['not_started', 'planning', 'in_progress', 'review'])
+    .order('deadline', { ascending: true, nullsFirst: false })
+    .limit(50);
+
+  if (error) throw error;
+
+  return (data ?? [])
+    .map((p) => {
+      const { health, expected_progress } = computeProjectHealth({
+        progress: p.progress,
+        start_date: p.start_date,
+        deadline: p.deadline,
+      });
+      return {
+        id: p.id,
+        name: p.name,
+        status: p.status as Project['status'],
+        progress: Number(p.progress) || 0,
+        deadline: p.deadline,
+        client_name: ((p.clients as Array<{ name: string }> | null)?.[0]?.name ?? null),
+        health,
+        expected_progress,
+      };
+    })
+    .sort((a, b) => HEALTH_ORDER[a.health] - HEALTH_ORDER[b.health]);
+}
+
 export interface UpcomingDeadline {
   id: string;
   name: string;
@@ -124,18 +222,33 @@ export async function fetchPaidInvoices(): Promise<Pick<Invoice, 'id' | 'total' 
   return data ?? [];
 }
 
-// Outstanding (sent + overdue) invoices for the KPI sum
-export async function fetchOutstandingInvoices(): Promise<
-  Pick<Invoice, 'id' | 'total' | 'status' | 'due_date'>[]
-> {
+// Outstanding (sent + overdue) invoices for the KPI sum + attention feed
+export interface OutstandingInvoice {
+  id: string;
+  invoice_number: string;
+  total: number;
+  status: Invoice['status'];
+  due_date: string;
+  client_name: string | null;
+}
+
+export async function fetchOutstandingInvoices(): Promise<OutstandingInvoice[]> {
   const { data, error } = await supabase
     .from('invoices')
-    .select('id, total, status, due_date')
+    .select('id, invoice_number, total, status, due_date, clients ( name )')
     .in('status', ['sent', 'overdue'])
     .order('due_date', { ascending: true });
 
   if (error) throw error;
-  return data ?? [];
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    invoice_number: row.invoice_number,
+    total: Number(row.total) || 0,
+    status: row.status as Invoice['status'],
+    due_date: row.due_date as string,
+    client_name: ((row.clients as Array<{ name: string }> | null)?.[0]?.name ?? null),
+  }));
 }
 
 // Expenses over the last 6 months for the monthly revenue-vs-expenses chart

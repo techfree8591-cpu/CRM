@@ -146,7 +146,7 @@ export default function CalendarPage() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
+      <div className="space-y-4">
         {/* Page header */}
         <PageHeader
           title="Calendar"
@@ -188,7 +188,7 @@ export default function CalendarPage() {
               <Button variant="outline" size="icon-sm" onClick={goNext} aria-label="Next period">
                 <ChevronRight className="h-4 w-4" />
               </Button>
-              <span className="ml-3 min-w-[160px] text-sm font-semibold">{rangeLabel}</span>
+              <span className="num ml-3 min-w-[160px] text-sm font-semibold">{rangeLabel}</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

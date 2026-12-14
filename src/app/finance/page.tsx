@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Download, Plus } from 'lucide-react';
+import { Clock3, Download, Plus } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/error-state';
@@ -24,6 +24,7 @@ import { DeleteInvoiceDialog } from '@/components/finance/delete-invoice-dialog'
 import { ExpensesList } from '@/components/finance/expenses-list';
 import { ExpenseFormDialog } from '@/components/finance/expense-form-dialog';
 import { DeleteExpenseDialog } from '@/components/finance/delete-expense-dialog';
+import { BillUnbilledHoursDialog } from '@/components/finance/bill-unbilled-hours-dialog';
 import {
   useFinanceSummary,
   useMonthlyFinance,
@@ -31,6 +32,7 @@ import {
   useRevenueByProject,
   useInvoices,
   useExpensesList,
+  useUnbilledTime,
 } from '@/hooks/use-finance';
 import { useFinanceStore } from '@/stores/finance-store';
 import { useAuth } from '@/components/providers/auth-provider';
@@ -55,6 +57,7 @@ export default function FinancePage() {
   const monthly = useMonthlyFinance();
   const byClient = useRevenueByClient();
   const byProject = useRevenueByProject();
+  const unbilled = useUnbilledTime();
 
   // Shared with the workspace tables below (same query keys → one fetch).
   // Search is applied client-side (number + client name), so it is not sent
@@ -69,6 +72,10 @@ export default function FinancePage() {
   const [activeTab, setActiveTab] = useState('invoices');
   const [invoiceSort, setInvoiceSort] = useState<InvoiceSort>('newest');
   const [expenseSort, setExpenseSort] = useState<ExpenseSort>('newest');
+  const [billOpen, setBillOpen] = useState(false);
+
+  const unbilledGroups = unbilled.data ?? [];
+  const unbilledHours = unbilledGroups.reduce((sum, g) => sum + g.hours, 0);
 
   // Export mirrors exactly what the active tab shows (same helpers + inputs).
   const exportPayload = useMemo(() => {
@@ -105,7 +112,7 @@ export default function FinancePage() {
     summary.error || monthly.error || byClient.error || byProject.error || null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title="Finance"
         description="Invoices, expenses, and cash-basis revenue — paid invoices only count as income."
@@ -129,6 +136,25 @@ export default function FinancePage() {
             <Button
               variant="outline"
               size="sm"
+              onClick={() => setBillOpen(true)}
+              disabled={unbilledHours === 0}
+              title={
+                unbilledHours > 0
+                  ? `${unbilledHours.toFixed(1)}h of billable time across ${unbilledGroups.length} project${unbilledGroups.length === 1 ? '' : 's'}`
+                  : 'No unbilled hours'
+              }
+            >
+              <Clock3 className="mr-1.5 h-3.5 w-3.5" />
+              Bill hours
+              {unbilledHours > 0 && (
+                <span className="ml-1.5 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-primary num">
+                  {unbilledHours.toFixed(1)}h
+                </span>
+              )}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() =>
                 exportCsv(exportPayload.filename, exportPayload.headers, exportPayload.rows)
               }
@@ -146,15 +172,15 @@ export default function FinancePage() {
       />
 
       {isLoading ? (
-        <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             {Array.from({ length: 6 }).map((_, i) => (
               <Skeleton key={i} className="h-[86px] w-full" />
             ))}
           </div>
-          <div className="grid gap-4 xl:grid-cols-3">
-            <Skeleton className="h-[320px] w-full xl:col-span-2" />
-            <Skeleton className="h-[320px] w-full" />
+          <div className="grid gap-3 xl:grid-cols-3">
+            <Skeleton className="h-[300px] w-full xl:col-span-2" />
+            <Skeleton className="h-[300px] w-full" />
           </div>
         </div>
       ) : isError ? (
@@ -172,7 +198,7 @@ export default function FinancePage() {
         <>
           <FinanceSummaryCards data={summary.data!} currency={currency} />
 
-          <div className="grid gap-4 xl:grid-cols-3">
+          <div className="grid gap-3 xl:grid-cols-3">
             <div className="xl:col-span-2">
               <FinanceChart data={monthly.data || []} currency={currency} />
             </div>
@@ -190,10 +216,10 @@ export default function FinancePage() {
               <TabsTrigger value="invoices">Invoices</TabsTrigger>
               <TabsTrigger value="expenses">Expenses</TabsTrigger>
             </TabsList>
-            <TabsContent value="invoices" className="pt-4">
+            <TabsContent value="invoices" className="pt-3">
               <InvoicesTable period={period} sort={invoiceSort} onSortChange={setInvoiceSort} />
             </TabsContent>
-            <TabsContent value="expenses" className="pt-4">
+            <TabsContent value="expenses" className="pt-3">
               <ExpensesList period={period} sort={expenseSort} onSortChange={setExpenseSort} />
             </TabsContent>
           </Tabs>
@@ -206,6 +232,7 @@ export default function FinancePage() {
       <DeleteInvoiceDialog />
       <ExpenseFormDialog />
       <DeleteExpenseDialog />
+      <BillUnbilledHoursDialog open={billOpen} onOpenChange={setBillOpen} />
     </div>
   );
 }

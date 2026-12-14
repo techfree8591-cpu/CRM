@@ -45,7 +45,7 @@ const priorityOptions = [
 ];
 
 export function ProjectFormDialog() {
-  const { isFormOpen, editingProject, closeForm } = useProjectStore();
+  const { isFormOpen, editingProject, formDefaults, closeForm } = useProjectStore();
   const { data: clients = [] } = useClients();
   const createProjectMutation = useCreateProject();
   const updateProjectMutation = useUpdateProject();
@@ -96,7 +96,7 @@ export function ProjectFormDialog() {
       reset({
         name: '',
         description: '',
-        client_id: '',
+        client_id: formDefaults?.client_id || '',
         status: 'not_started',
         priority: 'medium',
         budget: '',
@@ -106,7 +106,7 @@ export function ProjectFormDialog() {
         progress: 0,
       });
     }
-  }, [isFormOpen, editingProject, reset]);
+  }, [isFormOpen, editingProject, formDefaults, reset]);
 
   const onSubmit = async (data: Record<string, unknown>) => {
     const projectData: ProjectFormData = {

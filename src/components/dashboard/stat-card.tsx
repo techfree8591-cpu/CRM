@@ -46,7 +46,7 @@ export function StatCard({
             <p className="truncate text-xs font-medium text-muted-foreground">{title}</p>
             <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
           </div>
-          <p className="mt-1.5 text-[22px] font-semibold leading-none tracking-tight tabular-nums">
+          <p className="num mt-1.5 text-[22px] font-semibold leading-none tracking-tight">
             {value}
           </p>
           <p className="mt-1.5 truncate text-xs text-muted-foreground">
@@ -67,7 +67,7 @@ export function StatCard({
             <Icon className="h-4 w-4" />
           </div>
         </div>
-        <div className="text-[26px] font-semibold leading-none tracking-tight tabular-nums">
+        <div className="num text-[26px] font-semibold leading-none tracking-tight">
           {value}
         </div>
         <p className="text-xs text-muted-foreground">
