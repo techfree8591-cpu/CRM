@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Nested PROJECT -4 source app (merged into src/, excluded from tooling):
+    "PROJECT -4 AI Freelancer Outreach/**",
   ]),
 ]);
 

@@ -1,0 +1,456 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
+import { Loader2, Mail, MessageSquare, Sparkles, UserCheck } from 'lucide-react';
+import { format } from 'date-fns';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import {
+  RecordSheet,
+  RecordSheetBody,
+  RecordSheetField,
+  RecordSheetFooter,
+  RecordSheetHeader,
+  RecordSheetTabBar,
+} from '@/components/ui/record-sheet';
+import { useOutreachStore } from '@/stores/outreach-store';
+import { useClientStore } from '@/stores/client-store';
+import { useConvertLeadToClient, useUpdateLeadStatus } from '@/hooks/use-outreach';
+import {
+  fetchLeadResearch,
+  fetchLeadMessages,
+  fetchLeadInteractions,
+} from '@/queries/outreach';
+import { formatCurrency } from '@/lib/format';
+import { LeadStatusBadge, LeadTemperatureDot, leadStatusOptions } from './lead-badges';
+import { EmailComposerDialog } from './email-composer-dialog';
+import type { Lead } from '@/types/outreach';
+import type { Client } from '@/types/database';
+
+export function LeadDetailSheet() {
+  const router = useRouter();
+  const selectedLead = useOutreachStore((s) => s.selectedLead);
+  const setSelectedLead = useOutreachStore((s) => s.setSelectedLead);
+  const setSelectedClient = useClientStore((s) => s.setSelectedClient);
+
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [createProject, setCreateProject] = useState(false);
+  const [convertedClient, setConvertedClient] = useState<Client | null>(null);
+  const [linkedinDraft, setLinkedinDraft] = useState('');
+  const [linkedinBusy, setLinkedinBusy] = useState(false);
+  const [researchBusy, setResearchBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const leadId = selectedLead?.id ?? '';
+  const researchQuery = useQuery({
+    queryKey: ['outreach', 'lead-research', leadId],
+    queryFn: () => fetchLeadResearch(leadId),
+    enabled: !!leadId,
+  });
+  const messagesQuery = useQuery({
+    queryKey: ['outreach', 'lead-messages', leadId],
+    queryFn: () => fetchLeadMessages(leadId),
+    enabled: !!leadId,
+  });
+  const interactionsQuery = useQuery({
+    queryKey: ['outreach', 'lead-interactions', leadId],
+    queryFn: () => fetchLeadInteractions(leadId),
+    enabled: !!leadId,
+  });
+
+  const convertMutation = useConvertLeadToClient();
+  const statusMutation = useUpdateLeadStatus();
+
+  const open = !!selectedLead;
+  const lead: Lead | null = selectedLead;
+  const isConverted = Boolean(lead?.converted_client_id || convertedClient);
+
+  const handleConvert = async () => {
+    if (!lead) return;
+    setActionError(null);
+    try {
+      const result = await convertMutation.mutateAsync({
+        leadId: lead.id,
+        createProject,
+      });
+      setConvertedClient(result.client);
+      setSelectedLead({ ...lead, status: 'client', converted_client_id: result.client.id });
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Conversion failed');
+    }
+  };
+
+  const handleResearch = async () => {
+    if (!lead) return;
+    setResearchBusy(true);
+    setActionError(null);
+    try {
+      const res = await fetch('/api/outreach/ai/research', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ leadId: lead.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'AI research failed');
+      researchQuery.refetch();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'AI research failed');
+    } finally {
+      setResearchBusy(false);
+    }
+  };
+
+  const handleLinkedin = async () => {
+    if (!lead) return;
+    setLinkedinBusy(true);
+    setActionError(null);
+    try {
+      const res = await fetch('/api/outreach/linkedin/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ leadId: lead.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'LinkedIn generation failed');
+      setLinkedinDraft(data.body || '');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'LinkedIn generation failed');
+    } finally {
+      setLinkedinBusy(false);
+    }
+  };
+
+  const research = researchQuery.data?.[0] ?? null;
+
+  return (
+    <>
+      <RecordSheet open={open} onOpenChange={(o) => !o && setSelectedLead(null)}>
+        {lead && (
+          <>
+            <RecordSheetHeader
+              title={lead.full_name || `${lead.first_name} ${lead.last_name}`.trim() || 'Lead'}
+              description={lead.company_name || undefined}
+              media={
+                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2">
+                  <LeadTemperatureDot temperature={lead.temperature} />
+                </div>
+              }
+              meta={
+                <>
+                  <LeadStatusBadge status={lead.status} />
+                  {lead.deal_value != null && (
+                    <span className="num text-[11px] text-muted-foreground">
+                      {formatCurrency(lead.deal_value)}
+                    </span>
+                  )}
+                  {lead.job_title && (
+                    <span className="text-[11px] text-muted-foreground">{lead.job_title}</span>
+                  )}
+                </>
+              }
+              actions={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 gap-1.5 px-2 text-xs"
+                  onClick={() => setEmailOpen(true)}
+                  disabled={!lead.email}
+                >
+                  <Mail className="h-3.5 w-3.5" />
+                  Email
+                </Button>
+              }
+            />
+
+            <Tabs defaultValue="overview" className="min-h-0 flex-1 flex-col gap-0">
+              <RecordSheetTabBar>
+                <TabsList
+                  variant="line"
+                  className="h-10 w-full justify-start gap-4 rounded-none bg-transparent p-0"
+                >
+                  <TabsTrigger value="overview">Overview</TabsTrigger>
+                  <TabsTrigger value="research">AI Research</TabsTrigger>
+                  <TabsTrigger value="messages">Messages</TabsTrigger>
+                </TabsList>
+              </RecordSheetTabBar>
+
+              <RecordSheetBody className="min-h-0">
+                {actionError && (
+                  <p className="mb-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                    {actionError}
+                  </p>
+                )}
+
+                <TabsContent value="overview" className="space-y-1">
+                  <RecordSheetField label="Email">
+                    {lead.email ? <span className="num">{lead.email}</span> : '—'}
+                  </RecordSheetField>
+                  <RecordSheetField label="Phone">
+                    {lead.phone ? <span className="num">{lead.phone}</span> : '—'}
+                  </RecordSheetField>
+                  <RecordSheetField label="Company">{lead.company_name || '—'}</RecordSheetField>
+                  <RecordSheetField label="Title">{lead.job_title || '—'}</RecordSheetField>
+                  <RecordSheetField label="Website">
+                    {lead.website ? <span className="num">{lead.website}</span> : '—'}
+                  </RecordSheetField>
+                  <RecordSheetField label="LinkedIn">
+                    {lead.linkedin_url ? <span className="num">{lead.linkedin_url}</span> : '—'}
+                  </RecordSheetField>
+                  <RecordSheetField label="Source">{lead.source || '—'}</RecordSheetField>
+                  <RecordSheetField label="Score">
+                    <span className="num">{lead.score}</span>
+                  </RecordSheetField>
+                  <RecordSheetField label="Deal value">
+                    {lead.deal_value != null ? (
+                      <span className="num">{formatCurrency(lead.deal_value)}</span>
+                    ) : (
+                      '—'
+                    )}
+                  </RecordSheetField>
+                  <RecordSheetField label="Added">
+                    <span className="num">
+                      {format(new Date(lead.created_at), 'MMM d, yyyy')}
+                    </span>
+                  </RecordSheetField>
+
+                  <div className="flex items-center justify-between gap-4 py-2">
+                    <span className="shrink-0 text-xs text-muted-foreground">Status</span>
+                    <Select
+                      value={lead.status}
+                      onValueChange={(v: string | null) => {
+                        if (v) statusMutation.mutate({ id: lead.id, status: v as Lead['status'] });
+                      }}
+                    >
+                      <SelectTrigger className="w-[180px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {leadStatusOptions.map((opt) => (
+                          <SelectItem key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {lead.notes && (
+                    <div className="pt-2">
+                      <p className="text-xs text-muted-foreground">Notes</p>
+                      <p className="mt-1 whitespace-pre-wrap text-[13px]">{lead.notes}</p>
+                    </div>
+                  )}
+
+                  <div className="mt-4 space-y-3 rounded-lg border border-border bg-surface-2/40 p-3">
+                    {isConverted ? (
+                      <>
+                        <Badge variant="default" className="gap-1">
+                          <UserCheck className="h-3 w-3" />
+                          Converted to client
+                        </Badge>
+                        <div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              if (convertedClient) setSelectedClient(convertedClient);
+                              router.push('/clients');
+                            }}
+                          >
+                            Open client record
+                          </Button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-[13px] font-medium">Convert to client</p>
+                        <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                          <input
+                            type="checkbox"
+                            checked={createProject}
+                            onChange={(e) => setCreateProject(e.target.checked)}
+                            className="h-4 w-4 rounded border-input accent-primary"
+                          />
+                          Also create an initial project (from AI suggested offer / deal value)
+                        </label>
+                        <Button
+                          size="sm"
+                          onClick={handleConvert}
+                          disabled={convertMutation.isPending}
+                        >
+                          {convertMutation.isPending ? (
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          ) : (
+                            <UserCheck className="mr-2 h-4 w-4" />
+                          )}
+                          Convert to client
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="research" className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[13px] font-medium">AI research</p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 gap-1.5 px-2 text-xs"
+                      onClick={handleResearch}
+                      disabled={researchBusy}
+                    >
+                      {researchBusy ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5" />
+                      )}
+                      Run research
+                    </Button>
+                  </div>
+                  {researchBusy || researchQuery.isLoading ? (
+                    <p className="text-xs text-muted-foreground">Loading research…</p>
+                  ) : research ? (
+                    <div className="space-y-3 text-[13px] leading-relaxed">
+                      {research.company_summary && (
+                        <div>
+                          <p className="text-xs text-muted-foreground">Company</p>
+                          <p>{research.company_summary}</p>
+                        </div>
+                      )}
+                      {research.prospect_summary && (
+                        <div>
+                          <p className="text-xs text-muted-foreground">Prospect</p>
+                          <p>{research.prospect_summary}</p>
+                        </div>
+                      )}
+                      {research.business_problems && (
+                        <div>
+                          <p className="text-xs text-muted-foreground">Business problems</p>
+                          <p className="whitespace-pre-wrap">{research.business_problems}</p>
+                        </div>
+                      )}
+                      {research.suggested_offer && (
+                        <div>
+                          <p className="text-xs text-muted-foreground">Suggested offer</p>
+                          <p>{research.suggested_offer}</p>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      No research yet — run AI research to personalize outreach. Requires
+                      GEMINI_API_KEY in Vercel.
+                    </p>
+                  )}
+                </TabsContent>
+
+                <TabsContent value="messages" className="space-y-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[13px] font-medium">LinkedIn draft</p>
+                      <div className="flex gap-1.5">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 gap-1.5 px-2 text-xs"
+                          onClick={handleLinkedin}
+                          disabled={linkedinBusy}
+                        >
+                          {linkedinBusy ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <MessageSquare className="h-3.5 w-3.5" />
+                          )}
+                          Generate
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 px-2 text-xs"
+                          onClick={() => setEmailOpen(true)}
+                          disabled={!lead.email}
+                        >
+                          <Mail className="mr-1.5 h-3.5 w-3.5" />
+                          Email
+                        </Button>
+                      </div>
+                    </div>
+                    {linkedinDraft && (
+                      <Textarea value={linkedinDraft} readOnly rows={5} className="text-[13px]" />
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="text-[13px] font-medium">Email messages</p>
+                    {messagesQuery.isLoading ? (
+                      <p className="text-xs text-muted-foreground">Loading…</p>
+                    ) : (messagesQuery.data ?? []).length === 0 ? (
+                      <p className="text-xs text-muted-foreground">No emails sent yet.</p>
+                    ) : (
+                      (messagesQuery.data ?? []).map((m) => (
+                        <div key={m.id} className="rounded-md border border-border px-3 py-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="truncate text-[13px] font-medium">
+                              {m.subject || '(no subject)'}
+                            </p>
+                            <Badge variant="outline">{m.status}</Badge>
+                          </div>
+                          <p className="num mt-0.5 text-[11px] text-muted-foreground">
+                            {format(new Date(m.created_at), 'MMM d, yyyy')}
+                          </p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="text-[13px] font-medium">Activity</p>
+                    {(interactionsQuery.data ?? []).length === 0 ? (
+                      <p className="text-xs text-muted-foreground">No interactions logged.</p>
+                    ) : (
+                      (interactionsQuery.data ?? []).map((i) => (
+                        <div key={i.id} className="flex items-baseline justify-between gap-3">
+                          <p className="text-[13px]">
+                            {i.type.replaceAll('_', ' ')}
+                            {i.subject ? <span className="text-muted-foreground"> — {i.subject}</span> : null}
+                          </p>
+                          <span className="num shrink-0 text-[11px] text-muted-foreground">
+                            {format(new Date(i.occurred_at), 'MMM d')}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </TabsContent>
+              </RecordSheetBody>
+            </Tabs>
+
+            <RecordSheetFooter>
+              <p className="text-[11px] text-muted-foreground">
+                <kbd className="rounded border border-border px-1 font-mono text-[10px]">Esc</kbd>{' '}
+                closes
+              </p>
+              <Button variant="outline" size="sm" onClick={() => setSelectedLead(null)}>
+                Close
+              </Button>
+            </RecordSheetFooter>
+          </>
+        )}
+      </RecordSheet>
+
+      <EmailComposerDialog lead={lead} open={emailOpen} onOpenChange={setEmailOpen} />
+    </>
+  );
+}

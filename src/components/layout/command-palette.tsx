@@ -19,6 +19,8 @@ import {
   FileText,
   ReceiptText,
   FilePlus2,
+  Megaphone,
+  Upload,
 } from 'lucide-react';
 import {
   CommandDialog,
@@ -41,10 +43,12 @@ import { useProjectStore } from '@/stores/project-store';
 import { useTaskStore } from '@/stores/task-store';
 import { useFinanceStore } from '@/stores/finance-store';
 import { useKnowledgeStore } from '@/stores/knowledge-store';
+import { useOutreachStore } from '@/stores/outreach-store';
 import { formatCurrency } from '@/lib/format';
 
 const navigationItems = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+  { name: 'Outreach', href: '/outreach', icon: Megaphone },
   { name: 'Clients', href: '/clients', icon: Users },
   { name: 'Projects', href: '/projects', icon: FolderKanban },
   { name: 'Tasks', href: '/tasks', icon: CheckSquare },
@@ -106,6 +110,20 @@ const quickActions: Array<{
     icon: Timer,
     keywords: 'start timer track hours',
     run: () => undefined,
+  },
+  {
+    name: 'Import leads CSV',
+    href: '/outreach',
+    icon: Upload,
+    keywords: 'outreach leads csv import prospects',
+    run: () => useOutreachStore.getState().setImportOpen(true),
+  },
+  {
+    name: 'New outreach campaign',
+    href: '/outreach/campaigns',
+    icon: Megaphone,
+    keywords: 'outreach campaign sequence create',
+    run: () => useOutreachStore.getState().setNewCampaignOpen(true),
   },
 ];
 

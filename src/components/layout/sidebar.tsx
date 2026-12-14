@@ -17,6 +17,7 @@ import {
   PanelLeft,
   X,
   Sparkles,
+  Megaphone,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
@@ -46,6 +47,7 @@ const sections: Array<{ label: string; items: NavItem[] }> = [
   {
     label: 'Workspace',
     items: [
+      { name: 'Outreach', href: '/outreach', icon: Megaphone },
       { name: 'Clients', href: '/clients', icon: Users },
       { name: 'Projects', href: '/projects', icon: FolderKanban },
       { name: 'Tasks', href: '/tasks', icon: CheckSquare },

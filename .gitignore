@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# PROJECT -4 outreach source app (merged into CRM src/, never commit the nested app or its .env.local)
+/PROJECT -4 AI Freelancer Outreach/
