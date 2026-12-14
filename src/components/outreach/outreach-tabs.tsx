@@ -5,12 +5,13 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 
 const tabs = [
+  { name: 'Overview', href: '/outreach' },
   { name: 'Leads', href: '/outreach/leads' },
   { name: 'Campaigns', href: '/outreach/campaigns' },
   { name: 'Inbox', href: '/outreach/inbox' },
-  { name: 'Finder', href: '/outreach/finder' },
   { name: 'Meetings', href: '/outreach/meetings' },
-  { name: 'AI Personalizer', href: '/outreach/personalization' },
+  { name: 'Personalizer', href: '/outreach/personalization' },
+  { name: 'Finder', href: '/outreach/finder' },
   { name: 'Settings', href: '/outreach/settings' },
 ];
 
@@ -23,9 +24,9 @@ export function OutreachTabs() {
       <div className="flex min-w-max items-center gap-1 border-b border-border">
         {tabs.map((tab) => {
           const active =
-            pathname === tab.href ||
-            pathname.startsWith(`${tab.href}/`) ||
-            (tab.href === '/outreach/leads' && pathname === '/outreach');
+            tab.href === '/outreach'
+              ? pathname === '/outreach'
+              : pathname === tab.href || pathname.startsWith(`${tab.href}/`);
           return (
             <Link
               key={tab.href}

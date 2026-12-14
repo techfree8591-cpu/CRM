@@ -6,12 +6,18 @@ import type {
   CampaignStep,
   CampaignLead,
   LeadStatus,
+  LeadTemperature,
+  LeadTag,
+  LeadTagAssignment,
   AIResearch,
   OutreachMessage,
   LeadInteraction,
   IncomingMessage,
   Meeting,
   UserSettings,
+  SuppressionEntry,
+  ImportHistory,
+  LinkedInMessageRecord,
 } from '@/types/outreach';
 import type { Client, Project } from '@/types/database';
 
@@ -296,4 +302,199 @@ export async function saveOutreachSettings(
     .single();
   if (error) throw new Error(error.message);
   return data as UserSettings;
+}
+
+// ============================================================
+// TAGS / BULK / NOTES (Phase A)
+// ============================================================
+
+export async function fetchLeadTags(): Promise<LeadTag[]> {
+  const { data, error } = await supabase
+    .from('lead_tags')
+    .select('*')
+    .order('name', { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as LeadTag[];
+}
+
+export async function fetchLeadTagAssignments(): Promise<LeadTagAssignment[]> {
+  const { data, error } = await supabase.from('lead_tag_assignments').select('*');
+  if (error) throw new Error(error.message);
+  return (data ?? []) as LeadTagAssignment[];
+}
+
+export async function createLeadTag(name: string, color: string): Promise<LeadTag> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+  const { data, error } = await supabase
+    .from('lead_tags')
+    .insert({ user_id: user.id, name, color })
+    .select()
+    .single();
+  if (error) throw new Error(error.message);
+  return data as LeadTag;
+}
+
+export async function assignLeadTag(leadId: string, tagId: string): Promise<void> {
+  const { error } = await supabase
+    .from('lead_tag_assignments')
+    .upsert({ lead_id: leadId, tag_id: tagId }, { onConflict: 'lead_id,tag_id' });
+  if (error) throw new Error(error.message);
+}
+
+export async function unassignLeadTag(leadId: string, tagId: string): Promise<void> {
+  const { error } = await supabase
+    .from('lead_tag_assignments')
+    .delete()
+    .eq('lead_id', leadId)
+    .eq('tag_id', tagId);
+  if (error) throw new Error(error.message);
+}
+
+export async function bulkUpdateLeads(
+  ids: string[],
+  patch: { status?: LeadStatus; temperature?: LeadTemperature }
+): Promise<void> {
+  if (ids.length === 0) return;
+  const { error } = await supabase.from('leads').update(patch).in('id', ids);
+  if (error) throw new Error(error.message);
+}
+
+export async function bulkDeleteLeads(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const { error } = await supabase.from('leads').delete().in('id', ids);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteLead(id: string): Promise<void> {
+  const { error } = await supabase.from('leads').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function updateLead(
+  id: string,
+  patch: Partial<Pick<Lead, 'first_name' | 'last_name' | 'email' | 'phone' | 'company_name' | 'job_title' | 'linkedin_url' | 'website' | 'deal_value' | 'status' | 'temperature' | 'notes'>>
+): Promise<void> {
+  const { error } = await supabase.from('leads').update(patch).eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function saveLeadNotes(leadId: string, notes: string): Promise<void> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+  const { error } = await supabase.from('leads').update({ notes }).eq('id', leadId);
+  if (error) throw new Error(error.message);
+  await supabase.from('lead_interactions').insert({
+    user_id: user.id,
+    lead_id: leadId,
+    type: 'note',
+    channel: null,
+    subject: 'Notes updated',
+    content: notes,
+  });
+}
+
+export async function fetchRecentInteractions(limit = 8): Promise<LeadInteraction[]> {
+  const { data, error } = await supabase
+    .from('lead_interactions')
+    .select('*')
+    .order('occurred_at', { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as LeadInteraction[];
+}
+
+// ============================================================
+// LINKEDIN / SUPPRESSION / IMPORT HISTORY (Phase A)
+// ============================================================
+
+export async function fetchLeadLinkedinMessages(
+  leadId: string
+): Promise<LinkedInMessageRecord[]> {
+  const { data, error } = await supabase
+    .from('linkedin_messages')
+    .select('*')
+    .eq('lead_id', leadId)
+    .order('created_at', { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as LinkedInMessageRecord[];
+}
+
+export async function saveLinkedinDraft(
+  leadId: string,
+  body: string,
+  opts: { subject?: string | null; edited?: boolean } = {}
+): Promise<void> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+  const { error } = await supabase.from('linkedin_messages').insert({
+    user_id: user.id,
+    lead_id: leadId,
+    provider: 'none',
+    direction: 'outbound',
+    message_body: body,
+    status: 'draft',
+    generated_by_ai: true,
+    edited_by_user: opts.edited ?? false,
+    metadata: opts.subject ? { subject: opts.subject } : {},
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function fetchSuppressionList(): Promise<SuppressionEntry[]> {
+  const { data, error } = await supabase
+    .from('suppression_list')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as SuppressionEntry[];
+}
+
+export async function addSuppressionEntry(email: string, reason?: string): Promise<void> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+  const { error } = await supabase
+    .from('suppression_list')
+    .upsert(
+      { user_id: user.id, email: email.toLowerCase().trim(), reason: reason || null },
+      { onConflict: 'user_id,email' }
+    );
+  if (error) throw new Error(error.message);
+}
+
+export async function removeSuppressionEntry(id: string): Promise<void> {
+  const { error } = await supabase.from('suppression_list').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export async function fetchImportHistory(): Promise<ImportHistory[]> {
+  const { data, error } = await supabase
+    .from('import_history')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as ImportHistory[];
+}
+
+export async function recordImportHistory(entry: {
+  filename: string;
+  total_rows: number;
+  imported_count: number;
+  duplicate_count: number;
+  invalid_count: number;
+}): Promise<void> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return;
+  await supabase.from('import_history').insert({ user_id: user.id, ...entry });
 }

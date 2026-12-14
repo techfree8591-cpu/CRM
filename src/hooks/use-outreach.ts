@@ -43,6 +43,21 @@ export function useOutreachCampaigns() {
   });
 }
 
+export function useLeadTags() {
+  return useQuery({
+    queryKey: [...outreachKeys.all, 'tags'],
+    queryFn: async () => {
+      const { fetchLeadTags, fetchLeadTagAssignments } = await import('@/queries/outreach');
+      const [tags, assignments] = await Promise.all([
+        fetchLeadTags(),
+        fetchLeadTagAssignments(),
+      ]);
+      return { tags, assignments };
+    },
+    staleTime: 30 * 1000,
+  });
+}
+
 export function useUpdateLeadStatus() {
   const queryClient = useQueryClient();
   return useMutation({

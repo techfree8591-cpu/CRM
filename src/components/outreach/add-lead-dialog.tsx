@@ -46,9 +46,12 @@ type LeadFormData = z.infer<typeof leadSchema>;
 interface AddLeadDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** When set, the dialog edits this lead instead of creating one. */
+  lead?: import('@/types/outreach').Lead | null;
 }
 
-export function AddLeadDialog({ open, onOpenChange }: AddLeadDialogProps) {
+export function AddLeadDialog({ open, onOpenChange, lead }: AddLeadDialogProps) {
+  const isEdit = !!lead;
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const {
@@ -60,7 +63,18 @@ export function AddLeadDialog({ open, onOpenChange }: AddLeadDialogProps) {
     formState: { isSubmitting },
   } = useForm<LeadFormData>({
     resolver: zodResolver(leadSchema),
-    defaultValues: { first_name: '', status: 'new' },
+    defaultValues: {
+      first_name: lead?.first_name || '',
+      last_name: lead?.last_name || '',
+      email: lead?.email || '',
+      company_name: lead?.company_name || '',
+      job_title: lead?.job_title || '',
+      phone: lead?.phone || '',
+      linkedin_url: lead?.linkedin_url || '',
+      website: lead?.website || '',
+      deal_value: lead?.deal_value != null ? String(lead.deal_value) : '',
+      status: lead?.status || 'new',
+    },
   });
   const status = (watch('status') as string) || 'new';
 
@@ -75,8 +89,7 @@ export function AddLeadDialog({ open, onOpenChange }: AddLeadDialogProps) {
       return;
     }
     const deal = data.deal_value ? Number(data.deal_value) : null;
-    const { error: insertError } = await supabase.from('leads').insert({
-      user_id: user.id,
+    const patch = {
       first_name: data.first_name,
       last_name: data.last_name || '',
       email: data.email || null,
@@ -87,8 +100,10 @@ export function AddLeadDialog({ open, onOpenChange }: AddLeadDialogProps) {
       website: data.website || null,
       deal_value: Number.isFinite(deal) ? deal : null,
       status: data.status || 'new',
-      source: 'manual',
-    });
+    };
+    const { error: insertError } = lead
+      ? await supabase.from('leads').update(patch).eq('id', lead.id)
+      : await supabase.from('leads').insert({ user_id: user.id, ...patch, source: 'manual' });
     if (insertError) {
       setError(insertError.message);
       return;
@@ -102,8 +117,10 @@ export function AddLeadDialog({ open, onOpenChange }: AddLeadDialogProps) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[560px]">
         <DialogHeader>
-          <DialogTitle>Add lead</DialogTitle>
-          <DialogDescription>Manual entry — or use CSV import for bulk.</DialogDescription>
+          <DialogTitle>{isEdit ? 'Edit lead' : 'Add lead'}</DialogTitle>
+          <DialogDescription>
+            {isEdit ? 'Update lead details.' : 'Manual entry — or use CSV import for bulk.'}
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-3">
@@ -175,7 +192,7 @@ export function AddLeadDialog({ open, onOpenChange }: AddLeadDialogProps) {
             </Button>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Add lead
+              {isEdit ? 'Save changes' : 'Add lead'}
             </Button>
           </DialogFooter>
         </form>

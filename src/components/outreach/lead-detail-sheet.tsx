@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { Loader2, Mail, MessageSquare, Sparkles, UserCheck } from 'lucide-react';
+import { Loader2, Mail, MessageSquare, Save, Sparkles, UserCheck } from 'lucide-react';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -31,6 +31,9 @@ import {
   fetchLeadResearch,
   fetchLeadMessages,
   fetchLeadInteractions,
+  fetchLeadLinkedinMessages,
+  saveLeadNotes,
+  saveLinkedinDraft,
 } from '@/queries/outreach';
 import { formatCurrency } from '@/lib/format';
 import { LeadStatusBadge, LeadTemperatureDot, leadStatusOptions } from './lead-badges';
@@ -51,6 +54,9 @@ export function LeadDetailSheet() {
   const [linkedinBusy, setLinkedinBusy] = useState(false);
   const [researchBusy, setResearchBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [notesDraft, setNotesDraft] = useState<string | null>(null);
+  const [savingNotes, setSavingNotes] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const leadId = selectedLead?.id ?? '';
   const researchQuery = useQuery({
@@ -66,6 +72,11 @@ export function LeadDetailSheet() {
   const interactionsQuery = useQuery({
     queryKey: ['outreach', 'lead-interactions', leadId],
     queryFn: () => fetchLeadInteractions(leadId),
+    enabled: !!leadId,
+  });
+  const linkedinQuery = useQuery({
+    queryKey: ['outreach', 'lead-linkedin', leadId],
+    queryFn: () => fetchLeadLinkedinMessages(leadId),
     enabled: !!leadId,
   });
 
@@ -131,6 +142,36 @@ export function LeadDetailSheet() {
     }
   };
 
+  const handleSaveLinkedinDraft = async () => {
+    if (!lead || !linkedinDraft.trim()) return;
+    setActionError(null);
+    setNotice(null);
+    try {
+      await saveLinkedinDraft(lead.id, linkedinDraft.trim());
+      setNotice('LinkedIn draft saved.');
+      linkedinQuery.refetch();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to save LinkedIn draft');
+    }
+  };
+
+  const handleSaveNotes = async () => {
+    if (!lead || notesDraft === null) return;
+    setSavingNotes(true);
+    setActionError(null);
+    setNotice(null);
+    try {
+      await saveLeadNotes(lead.id, notesDraft);
+      setSelectedLead({ ...lead, notes: notesDraft });
+      setNotice('Notes saved.');
+      interactionsQuery.refetch();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to save notes');
+    } finally {
+      setSavingNotes(false);
+    }
+  };
+
   const research = researchQuery.data?.[0] ?? null;
 
   return (
@@ -181,7 +222,9 @@ export function LeadDetailSheet() {
                 >
                   <TabsTrigger value="overview">Overview</TabsTrigger>
                   <TabsTrigger value="research">AI Research</TabsTrigger>
-                  <TabsTrigger value="messages">Messages</TabsTrigger>
+                  <TabsTrigger value="messages">Messages &amp; LinkedIn</TabsTrigger>
+                  <TabsTrigger value="timeline">Timeline</TabsTrigger>
+                  <TabsTrigger value="notes">Notes</TabsTrigger>
                 </TabsList>
               </RecordSheetTabBar>
 
@@ -388,7 +431,36 @@ export function LeadDetailSheet() {
                       </div>
                     </div>
                     {linkedinDraft && (
-                      <Textarea value={linkedinDraft} readOnly rows={5} className="text-[13px]" />
+                      <>
+                        <Textarea
+                          value={linkedinDraft}
+                          onChange={(e) => setLinkedinDraft(e.target.value)}
+                          rows={5}
+                          className="text-[13px]"
+                        />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 gap-1.5 px-2 text-xs"
+                          onClick={handleSaveLinkedinDraft}
+                        >
+                          <Save className="h-3.5 w-3.5" />
+                          Save draft
+                        </Button>
+                      </>
+                    )}
+                    {(linkedinQuery.data ?? []).length > 0 && (
+                      <div className="space-y-1.5">
+                        <p className="text-xs text-muted-foreground">Saved LinkedIn drafts</p>
+                        {(linkedinQuery.data ?? []).slice(0, 3).map((m) => (
+                          <div key={m.id} className="rounded-md border border-border px-3 py-2">
+                            <p className="line-clamp-2 text-[13px]">{m.message_body}</p>
+                            <p className="num mt-0.5 text-[11px] text-muted-foreground">
+                              {m.status} · {format(new Date(m.created_at), 'MMM d, yyyy')}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
                     )}
                   </div>
 
@@ -420,7 +492,7 @@ export function LeadDetailSheet() {
                     {(interactionsQuery.data ?? []).length === 0 ? (
                       <p className="text-xs text-muted-foreground">No interactions logged.</p>
                     ) : (
-                      (interactionsQuery.data ?? []).map((i) => (
+                      (interactionsQuery.data ?? []).slice(0, 5).map((i) => (
                         <div key={i.id} className="flex items-baseline justify-between gap-3">
                           <p className="text-[13px]">
                             {i.type.replaceAll('_', ' ')}
@@ -432,6 +504,54 @@ export function LeadDetailSheet() {
                         </div>
                       ))
                     )}
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="timeline" className="space-y-2">
+                  <p className="text-[13px] font-medium">Interaction timeline</p>
+                  {interactionsQuery.isLoading ? (
+                    <p className="text-xs text-muted-foreground">Loading…</p>
+                  ) : (interactionsQuery.data ?? []).length === 0 ? (
+                    <p className="text-xs text-muted-foreground">No interactions logged yet.</p>
+                  ) : (
+                    (interactionsQuery.data ?? []).map((i) => (
+                      <div key={i.id} className="rounded-md border border-border px-3 py-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[13px] font-medium capitalize">
+                            {i.type.replaceAll('_', ' ')}
+                          </p>
+                          <span className="num shrink-0 text-[11px] text-muted-foreground">
+                            {format(new Date(i.occurred_at), 'MMM d, yyyy')}
+                          </span>
+                        </div>
+                        {i.subject && <p className="mt-0.5 text-[13px]">{i.subject}</p>}
+                        {i.content && (
+                          <p className="mt-0.5 line-clamp-3 text-xs text-muted-foreground">{i.content}</p>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </TabsContent>
+
+                <TabsContent value="notes" className="space-y-3">
+                  <p className="text-[13px] font-medium">Notes</p>
+                  <Textarea
+                    value={notesDraft ?? lead.notes ?? ''}
+                    onChange={(e) => setNotesDraft(e.target.value)}
+                    rows={10}
+                    placeholder="Context, call notes, objections, next steps…"
+                    className="text-[13px]"
+                  />
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" className="h-8" onClick={handleSaveNotes} disabled={savingNotes}>
+                      {savingNotes ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : (
+                        <Save className="mr-2 h-4 w-4" />
+                      )}
+                      Save notes
+                    </Button>
+                    {notice && <p className="text-xs text-muted-foreground">{notice}</p>}
                   </div>
                 </TabsContent>
               </RecordSheetBody>

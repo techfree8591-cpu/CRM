@@ -367,6 +367,32 @@ export interface ImportHistory {
   created_at: string;
 }
 
+export interface SuppressionEntry {
+  id: string;
+  user_id: string;
+  email: string;
+  reason: string | null;
+  created_at: string;
+}
+
+export interface LinkedInMessageRecord {
+  id: string;
+  user_id: string;
+  lead_id: string;
+  campaign_id: string | null;
+  provider: string;
+  provider_message_id: string | null;
+  conversation_id: string | null;
+  direction: string;
+  message_body: string;
+  status: string;
+  sent_at: string | null;
+  generated_by_ai: boolean;
+  edited_by_user: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 // Extended types with relations
 export interface LeadWithTags extends Lead {
   tags: LeadTag[];

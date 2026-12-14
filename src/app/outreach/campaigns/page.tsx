@@ -47,6 +47,15 @@ const statusVariant: Record<string, 'default' | 'secondary' | 'outline'> = {
 
 export default function OutreachCampaignsPage() {
   const { data: campaigns = [], isLoading, error, refetch } = useOutreachCampaigns();
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const filteredCampaigns =
+    statusFilter === 'all' ? campaigns : campaigns.filter((c) => c.status === statusFilter);
+  const counts = {
+    total: campaigns.length,
+    active: campaigns.filter((c) => c.status === 'active').length,
+    draft: campaigns.filter((c) => c.status === 'draft').length,
+    completed: campaigns.filter((c) => c.status === 'completed').length,
+  };
   const newOpen = useOutreachStore((s) => s.newCampaignOpen);
   const setNewOpen = useOutreachStore((s) => s.setNewCampaignOpen);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -98,6 +107,40 @@ export default function OutreachCampaignsPage() {
         />
         <OutreachTabs />
 
+        {!isLoading && campaigns.length > 0 && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-4">
+              {[
+                { label: 'Total campaigns', value: counts.total },
+                { label: 'Active', value: counts.active },
+                { label: 'Drafts', value: counts.draft },
+                { label: 'Completed', value: counts.completed },
+              ].map((kpi) => (
+                <Card key={kpi.label} className="p-4">
+                  <p className="truncate text-xs font-medium text-muted-foreground">{kpi.label}</p>
+                  <p className="num mt-1.5 text-[22px] font-semibold leading-none">{kpi.value}</p>
+                </Card>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {['all', 'draft', 'active', 'paused', 'completed'].map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setStatusFilter(s)}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium capitalize transition-colors duration-150 ease-out active:scale-[0.98] ${
+                    statusFilter === s
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
         {isLoading ? (
           <div className="space-y-2">
             {Array.from({ length: 4 }).map((_, i) => (
@@ -110,7 +153,7 @@ export default function OutreachCampaignsPage() {
             message={`${error.message} — if this mentions a missing table, apply supabase/migrations/0008_outreach_module.sql.`}
             onRetry={() => refetch()}
           />
-        ) : campaigns.length === 0 ? (
+        ) : filteredCampaigns.length === 0 ? (
           <EmptyState
             compact
             icon={Megaphone}
@@ -120,7 +163,7 @@ export default function OutreachCampaignsPage() {
           />
         ) : (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {campaigns.map((c) => (
+            {filteredCampaigns.map((c) => (
               <Link key={c.id} href={`/outreach/campaigns/${c.id}`}>
                 <Card className="h-full p-4 transition-shadow duration-150 ease-out hover:shadow-card">
                   <div className="flex items-start justify-between gap-2">
