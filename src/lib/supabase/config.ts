@@ -19,8 +19,18 @@ export interface SupabaseConfig {
   host: string;
 }
 
-function read(name: string): string {
-  return (process.env[name] ?? '').trim();
+// NOTE: NEXT_PUBLIC_ values must be read with static member access
+// (process.env.NEXT_PUBLIC_X), never via a dynamic process.env[name] lookup.
+// Next.js inlines NEXT_PUBLIC_ vars into the client bundle at build time by
+// statically replacing member expressions; a dynamic lookup compiles to
+// `undefined` in production builds (it only appears to work in dev, where the
+// runtime env object is exposed), which breaks every deployed page.
+function readSupabaseUrl(): string {
+  return (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').trim();
+}
+
+function readSupabaseAnonKey(): string {
+  return (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '').trim();
 }
 
 /**
@@ -51,8 +61,8 @@ export function normalizeSupabaseUrl(raw: string): string | null {
  * the host in the message — the anon key is never logged.
  */
 export function getSupabaseConfig(): SupabaseConfig {
-  const rawUrl = read('NEXT_PUBLIC_SUPABASE_URL');
-  const anonKey = read('NEXT_PUBLIC_SUPABASE_ANON_KEY');
+  const rawUrl = readSupabaseUrl();
+  const anonKey = readSupabaseAnonKey();
 
   if (!rawUrl) {
     throw new Error(
