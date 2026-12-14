@@ -1,7 +1,8 @@
 'use client';
 
-import { BarChart3 } from 'lucide-react';
+import { BarChart3, Megaphone } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/dashboard-layout';
+import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/error-state';
 import { PageHeader } from '@/components/ui/page-header';
@@ -14,9 +15,12 @@ import { TaskSection } from '@/components/analytics/task-section';
 import { ProjectSection } from '@/components/analytics/project-section';
 import { ClientSection } from '@/components/analytics/client-section';
 import { useAnalytics } from '@/hooks/use-analytics';
+import { useWeightedOutreachPipeline } from '@/hooks/use-outreach';
+import { formatCurrency } from '@/lib/format';
 
 export default function AnalyticsPage() {
   const { data, rangeLabel, currency, isLoading, isError, error, refetchAll } = useAnalytics();
+  const { data: weightedPipeline } = useWeightedOutreachPipeline();
 
   return (
     <DashboardLayout>
@@ -52,6 +56,23 @@ export default function AnalyticsPage() {
           /* ---------------- Live data ---------------- */
           <>
             <KpiCards kpis={data!.kpis} currency={currency} />
+
+            <Card className="flex flex-wrap items-center gap-4 p-4">
+              <Megaphone className="h-5 w-5 shrink-0 text-muted-foreground" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold">Weighted outreach pipeline</p>
+                <p className="text-xs text-muted-foreground">
+                  Score-weighted deal value across {weightedPipeline?.activeLeadCount ?? 0} active
+                  leads — incoming pipeline next to earned revenue. Gross:{' '}
+                  <span className="num">
+                    {formatCurrency(Math.round(weightedPipeline?.grossValue ?? 0), currency)}
+                  </span>
+                </p>
+              </div>
+              <p className="num text-xl font-semibold leading-none">
+                {formatCurrency(Math.round(weightedPipeline?.weightedValue ?? 0), currency)}
+              </p>
+            </Card>
 
             <RevenueSection
               monthly={data!.monthly}

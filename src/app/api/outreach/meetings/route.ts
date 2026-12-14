@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
   // Verify lead belongs to user
   const { data: lead } = await supabase
     .from("leads")
-    .select("id, full_name, email")
+    .select("id, full_name, email, converted_client_id")
     .eq("id", lead_id)
     .eq("user_id", user.id)
     .single();
@@ -248,6 +248,49 @@ export async function POST(request: NextRequest) {
     })
     .eq("lead_id", lead_id)
     .eq("status", "active");
+
+  // Cross-CRM auto-sync: mirror this outreach meeting into the main CRM
+  // calendar_events table so it appears on /calendar + Dashboard Today.
+  // Linked to the converted client's latest project when available,
+  // otherwise tagged [Outreach]. Failure here never fails the meeting.
+  try {
+    let projectId: string | null = null;
+    if (lead.converted_client_id) {
+      const { data: proj } = await supabase
+        .from("projects")
+        .select("id")
+        .eq("client_id", lead.converted_client_id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      projectId = proj?.id ?? null;
+    }
+    const calendarTitle = projectId ? title : `[Outreach] ${title}`;
+    const notes = [
+      description || null,
+      meeting_url ? `Meeting link: ${meeting_url}` : null,
+      `Outreach lead: ${lead.full_name || lead.email || lead_id}`,
+      `Outreach meeting id: ${meeting.id}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    const { error: calendarError } = await supabase.from("calendar_events").insert({
+      user_id: user.id,
+      project_id: projectId,
+      title: calendarTitle,
+      description: notes || null,
+      event_type: "meeting",
+      start_time,
+      end_time,
+      all_day: false,
+      location: location || meeting_url || null,
+    });
+    if (calendarError) {
+      console.error("Failed to sync outreach meeting to CRM calendar:", calendarError.message);
+    }
+  } catch (err) {
+    console.error("Failed to sync outreach meeting to CRM calendar:", err);
+  }
 
   return NextResponse.json({ meeting }, { status: 201 });
 }

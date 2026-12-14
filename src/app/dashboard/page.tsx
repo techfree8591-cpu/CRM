@@ -14,6 +14,7 @@ import {
   TrendingDown,
   TrendingUp,
   Wallet,
+  Megaphone,
 } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -24,6 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState } from '@/components/ui/error-state';
 import { useDashboard } from '@/hooks/use-dashboard';
 import { useTasks } from '@/hooks/use-tasks';
+import { useWeightedOutreachPipeline } from '@/hooks/use-outreach';
 import { formatCurrency, formatHours, formatTrend } from '@/lib/format';
 import { StatCard } from '@/components/dashboard/stat-card';
 import { RevenueChart } from '@/components/dashboard/revenue-chart';
@@ -39,6 +41,7 @@ export default function DashboardPage() {
   const { isProfileComplete, isLoading: authLoading, profile } = useAuth();
   const { data, isLoading, isError, error, refetchAll } = useDashboard();
   const { data: tasks = [] } = useTasks();
+  const { data: weightedPipeline } = useWeightedOutreachPipeline();
 
   const currency = profile?.currency || 'USD';
   const firstName = profile?.full_name?.trim().split(' ')[0];
@@ -116,8 +119,8 @@ export default function DashboardPage() {
         {isLoading ? (
           /* ---------------- Loading skeleton ---------------- */
           <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-              {Array.from({ length: 5 }).map((_, i) => (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+              {Array.from({ length: 6 }).map((_, i) => (
                 <StatsCardSkeleton key={i} />
               ))}
             </div>
@@ -167,7 +170,7 @@ export default function DashboardPage() {
           /* ---------------- Live data ---------------- */
           <>
             {/* KPI strip */}
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
               <StatCard
                 compact
                 title="Revenue (month)"
@@ -220,6 +223,13 @@ export default function DashboardPage() {
                 icon={ReceiptText}
                 trend={data!.overdueCount > 0 ? 'down' : 'up'}
                 trendValue={data!.overdueCount > 0 ? 'action needed' : 'all clear'}
+              />
+              <StatCard
+                compact
+                title="Weighted pipeline"
+                value={formatCurrency(Math.round(weightedPipeline?.weightedValue ?? 0), currency)}
+                description={`${weightedPipeline?.activeLeadCount ?? 0} active leads · score-weighted`}
+                icon={Megaphone}
               />
             </div>
 

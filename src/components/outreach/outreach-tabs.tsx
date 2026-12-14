@@ -12,6 +12,7 @@ const tabs = [
   { name: 'Meetings', href: '/outreach/meetings' },
   { name: 'Personalizer', href: '/outreach/personalization' },
   { name: 'Finder', href: '/outreach/finder' },
+  { name: 'Analytics', href: '/outreach/analytics' },
   { name: 'Settings', href: '/outreach/settings' },
 ];
 

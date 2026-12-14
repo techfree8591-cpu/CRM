@@ -398,6 +398,28 @@ export async function saveLeadNotes(leadId: string, notes: string): Promise<void
   });
 }
 
+export interface WeightedPipeline {
+  /** Σ deal_value × score/100 across active (not lost / not converted) leads. */
+  weightedValue: number;
+  activeLeadCount: number;
+  /** Unweighted Σ deal_value for the same leads. */
+  grossValue: number;
+}
+
+export async function fetchWeightedPipeline(): Promise<WeightedPipeline> {
+  const { data, error } = await supabase
+    .from('leads')
+    .select('deal_value, score, status')
+    .not('status', 'in', '("lost","do_not_contact","client")');
+  if (error) throw new Error(error.message);
+  const rows = (data ?? []) as Array<Pick<Lead, 'deal_value' | 'score' | 'status'>>;
+  return {
+    weightedValue: rows.reduce((s, l) => s + ((l.deal_value ?? 0) * (l.score ?? 0)) / 100, 0),
+    grossValue: rows.reduce((s, l) => s + (l.deal_value ?? 0), 0),
+    activeLeadCount: rows.length,
+  };
+}
+
 export async function fetchRecentInteractions(limit = 8): Promise<LeadInteraction[]> {
   const { data, error } = await supabase
     .from('lead_interactions')

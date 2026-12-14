@@ -49,6 +49,8 @@ export function LeadDetailSheet() {
 
   const [emailOpen, setEmailOpen] = useState(false);
   const [createProject, setCreateProject] = useState(false);
+  const [createProposal, setCreateProposal] = useState(false);
+  const [proposalId, setProposalId] = useState<string | null>(null);
   const [convertedClient, setConvertedClient] = useState<Client | null>(null);
   const [linkedinDraft, setLinkedinDraft] = useState('');
   const [linkedinBusy, setLinkedinBusy] = useState(false);
@@ -87,6 +89,53 @@ export function LeadDetailSheet() {
   const lead: Lead | null = selectedLead;
   const isConverted = Boolean(lead?.converted_client_id || convertedClient);
 
+  const handleCreateProposal = async () => {
+    if (!lead) return;
+    setActionError(null);
+    setNotice(null);
+    try {
+      const { createClient } = await import('@/lib/supabase/client');
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error('Not authenticated');
+
+      const latest = researchQuery.data?.[0] ?? null;
+      const companyLabel = lead.company_name || lead.full_name || 'Lead';
+      const lines = [
+        `# Proposal — ${companyLabel}`,
+        '',
+        `Prepared for ${lead.full_name || companyLabel}${lead.job_title ? `, ${lead.job_title}` : ''}${lead.company_name ? ` at ${lead.company_name}` : ''}.`,
+        '',
+        latest?.suggested_offer ? `## Suggested offer\n\n${latest.suggested_offer}` : null,
+        lead.deal_value != null ? `## Indicative value\n\n$${lead.deal_value.toLocaleString()}` : null,
+        latest?.business_problems ? `## Pain points we heard\n\n${latest.business_problems}` : null,
+        latest?.personalization_points ? `## Talking points\n\n${latest.personalization_points}` : null,
+        latest?.company_summary ? `## About the company\n\n${latest.company_summary}` : null,
+        latest?.prospect_summary ? `## About the prospect\n\n${latest.prospect_summary}` : null,
+        '## Next steps\n\n1. Discovery call to confirm scope\n2. Tailored proposal with timelines\n3. Kickoff',
+      ].filter(Boolean);
+
+      const { data: created, error: insertError } = await supabase
+        .from('knowledge_base')
+        .insert({
+          user_id: user.id,
+          title: `Proposal — ${companyLabel}`,
+          content: lines.join('\n'),
+          category: 'proposal',
+          tags: ['outreach', 'proposal'],
+        })
+        .select('id')
+        .single();
+      if (insertError) throw new Error(insertError.message);
+      setProposalId(created?.id ?? null);
+      setNotice('Draft proposal created in Knowledge Hub.');
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to create proposal');
+    }
+  };
+
   const handleConvert = async () => {
     if (!lead) return;
     setActionError(null);
@@ -97,6 +146,9 @@ export function LeadDetailSheet() {
       });
       setConvertedClient(result.client);
       setSelectedLead({ ...lead, status: 'client', converted_client_id: result.client.id });
+      if (createProposal && !result.alreadyConverted) {
+        await handleCreateProposal();
+      }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Conversion failed');
     }
@@ -302,7 +354,7 @@ export function LeadDetailSheet() {
                           <UserCheck className="h-3 w-3" />
                           Converted to client
                         </Badge>
-                        <div>
+                        <div className="flex flex-wrap gap-2">
                           <Button
                             variant="outline"
                             size="sm"
@@ -313,6 +365,16 @@ export function LeadDetailSheet() {
                           >
                             Open client record
                           </Button>
+                          {proposalId ? (
+                            <Button variant="outline" size="sm" onClick={() => router.push('/knowledge')}>
+                              Open proposal draft
+                            </Button>
+                          ) : (
+                            <Button variant="outline" size="sm" onClick={handleCreateProposal}>
+                              <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                              Generate AI proposal
+                            </Button>
+                          )}
                         </div>
                       </>
                     ) : (
@@ -326,6 +388,15 @@ export function LeadDetailSheet() {
                             className="h-4 w-4 rounded border-input accent-primary"
                           />
                           Also create an initial project (from AI suggested offer / deal value)
+                        </label>
+                        <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                          <input
+                            type="checkbox"
+                            checked={createProposal}
+                            onChange={(e) => setCreateProposal(e.target.checked)}
+                            className="h-4 w-4 rounded border-input accent-primary"
+                          />
+                          Create draft proposal in Knowledge Hub (from AI research)
                         </label>
                         <Button
                           size="sm"

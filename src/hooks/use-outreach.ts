@@ -58,6 +58,17 @@ export function useLeadTags() {
   });
 }
 
+export function useWeightedOutreachPipeline() {
+  return useQuery({
+    queryKey: [...outreachKeys.all, 'weighted-pipeline'],
+    queryFn: async () => {
+      const { fetchWeightedPipeline } = await import('@/queries/outreach');
+      return fetchWeightedPipeline();
+    },
+    staleTime: 30 * 1000,
+  });
+}
+
 export function useUpdateLeadStatus() {
   const queryClient = useQueryClient();
   return useMutation({
